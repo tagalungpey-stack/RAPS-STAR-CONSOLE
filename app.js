@@ -521,16 +521,17 @@ HAL.idcantik = async () => {
   // Tambah banyak nomor sekaligus: satu baris = "nomor,harga,hari". Harga dan
   // hari boleh dikosongkan (bawaan 50000 coin, 30 hari). Hari 3650 = permanen.
   $("massalId").onclick = () => modal("Tambah banyak ID cantik", `
-    <label>Satu baris satu nomor: nomor,harga,hari</label>
-    <textarea id="mDaftar" rows="9" placeholder="6633499,360000,3650&#10;1177233,200000,3650&#10;3336444,80000,10&#10;888888"></textarea>
+    <label>Satu baris satu ID: id,harga,hari (boleh angka atau nama)</label>
+    <textarea id="mDaftar" rows="9" placeholder="6633499,360000,3650&#10;AMIRA,500000,3650&#10;BOSKU,250000,30"></textarea>
     <div class="catatan">Contoh baris: 6633499,360000,3650. Hari 3650 dihitung Permanen di Store.</div>`,
     async () => {
       const baris = $("mDaftar").value.split(/\n+/).map((x) => x.trim()).filter(Boolean);
       if (!baris.length) throw new Error("Daftar masih kosong.");
       let n = 0;
       for (const b of baris) {
-        const [nomor, harga, hari] = b.split(/[,;\s]+/);
-        if (!/^\d+$/.test(nomor || "")) throw new Error("Nomor tidak valid: " + b);
+        const [nomorMentah, harga, hari] = b.split(/[,;\s]+/);
+        const nomor = String(nomorMentah || "").toUpperCase();
+        if (!/^[A-Z0-9_]{3,16}$/.test(nomor)) throw new Error("ID tidak valid: " + b);
         const id = "uid_" + nomor;
         await setDoc(doc(db, "vipConfig", id), {
           id, slot: "uid", name: "ID " + nomor, customId: nomor, url: "", kind: "image",
@@ -545,16 +546,18 @@ HAL.idcantik = async () => {
 
   $("tambahId").onclick = () => modal("New ID Cantik", `
     <label>ID item</label><input id="iId" placeholder="uid_100000">
-    <label>Nomor cantik</label><input id="iNomor" placeholder="100000">
-    <label>Nama tampilan</label><input id="iNama" placeholder="Nomor Cantik 100000">
+    <label>Nomor atau nama ID</label><input id="iNomor" placeholder="100000 atau AMIRA">
+    <label>Nama tampilan</label><input id="iNama" placeholder="ID 100000 atau ID AMIRA">
     <div class="dua"><div><label>Harga coin</label><input id="iHarga" type="number" value="50000"></div>
     <div><label>Hari</label><input id="iHari" type="number" value="30"></div></div>
     <label>Tautan gambar (opsional)</label><input id="iUrl" placeholder="https://cdn.jsdelivr.net/gh/...">`,
     async () => {
       const id = $("iId").value.trim().replace(/[^a-zA-Z0-9_]/g, "");
       if (!id) throw new Error("ID item wajib diisi.");
-      const nomor = $("iNomor").value.trim();
-      if (!/^\d+$/.test(nomor)) throw new Error("Nomor cantik harus angka.");
+      const nomor = $("iNomor").value.trim().toUpperCase();
+      if (!/^[A-Z0-9_]{3,16}$/.test(nomor)) {
+        throw new Error("ID custom 3-16 karakter: huruf, angka, atau _");
+      }
       await setDoc(doc(db, "vipConfig", id), {
         id, slot: "uid", name: $("iNama").value.trim() || nomor, customId: nomor,
         url: $("iUrl").value.trim(), kind: "image",

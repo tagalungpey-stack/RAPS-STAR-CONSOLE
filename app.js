@@ -513,8 +513,35 @@ HAL.idcantik = async () => {
       </div></div>`).join("") || '<div class="kosong">Belum ada ID cantik</div>';
 
   $("isi").innerHTML = `<h1>ID Cantik</h1>
-    <div class="baris"><button class="tbl" id="tambahId">+ New ID Cantik</button></div>
+    <div class="baris"><button class="tbl" id="tambahId">+ New ID Cantik</button>
+      <button class="tbl biru" id="massalId">Tambah banyak nomor</button></div>
+    <div id="massalPesan" class="pesan"></div>
     <div class="kisi">${kartu}</div>`;
+
+  // Tambah banyak nomor sekaligus: satu baris = "nomor,harga,hari". Harga dan
+  // hari boleh dikosongkan (bawaan 50000 coin, 30 hari). Hari 3650 = permanen.
+  $("massalId").onclick = () => modal("Tambah banyak ID cantik", `
+    <label>Satu baris satu nomor: nomor,harga,hari</label>
+    <textarea id="mDaftar" rows="9" placeholder="6633499,360000,3650&#10;1177233,200000,3650&#10;3336444,80000,10&#10;888888"></textarea>
+    <div class="catatan">Contoh baris: 6633499,360000,3650. Hari 3650 dihitung Permanen di Store.</div>`,
+    async () => {
+      const baris = $("mDaftar").value.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+      if (!baris.length) throw new Error("Daftar masih kosong.");
+      let n = 0;
+      for (const b of baris) {
+        const [nomor, harga, hari] = b.split(/[,;\s]+/);
+        if (!/^\d+$/.test(nomor || "")) throw new Error("Nomor tidak valid: " + b);
+        const id = "uid_" + nomor;
+        await setDoc(doc(db, "vipConfig", id), {
+          id, slot: "uid", name: "ID " + nomor, customId: nomor, url: "", kind: "image",
+          price: Number(harga || 50000), days: Number(hari || 30),
+          order: Date.now() + n, store: true, meta: false, hasData: false, updatedAt: Date.now()
+        }, { merge: true });
+        n++;
+      }
+      $("massalPesan").className = "pesan ok";
+      $("massalPesan").textContent = n + " nomor cantik masuk Store.";
+    });
 
   $("tambahId").onclick = () => modal("New ID Cantik", `
     <label>ID item</label><input id="iId" placeholder="uid_100000">

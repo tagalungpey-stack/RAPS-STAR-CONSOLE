@@ -1296,4 +1296,87 @@ HAL.cashback = async () => {
   $("cbMuat").onclick = () => HAL.cashback();
 };
 
+
+/* ================= HALAMAN: Room Official ================= */
+// Cari UID dari ID angka user (userIds/{id}) atau dari users.userId.
+async function uidDariId(idAtauUid) {
+  const t = String(idAtauUid || "").trim();
+  if (!t) throw new Error("ID atau UID pemilik wajib diisi.");
+  if (t.length > 20) return t; // sudah UID Firebase
+  try {
+    const d = await getDoc(doc(db, "userIds", t));
+    if (d.exists() && d.data().uid) return d.data().uid;
+  } catch (e) {}
+  const q1 = await getDocs(query(collection(db, "users"), where("userId", "==", t), limit(1)));
+  if (!q1.empty) return q1.docs[0].id;
+  throw new Error("ID " + t + " tidak ditemukan. Cek lagi ID pemiliknya.");
+}
+
+HAL.roomofficial = async () => {
+  const snap = await getDocs(query(collection(db, "rooms"), orderBy("createdAt", "desc"), limit(60)));
+  const rows = snap.docs.map((d) => {
+    const r = d.data() || {};
+    const resmi = r.official === true;
+    return `<tr>
+      <td>${aman(r.name || "(tanpa nama)")}</td>
+      <td><span class="lencana">${aman(r.roomNo || d.id.slice(0, 6))}</span></td>
+      <td>${aman(r.ownerName || r.ownerUid || "-")}</td>
+      <td><span class="lencana ${resmi ? "hijau" : ""}">${resmi ? "OFFICIAL" : "biasa"}</span></td>
+      <td><button class="tbl kecil ${resmi ? "merah" : "biru"}" data-tanda="${aman(d.id)}" data-nilai="${resmi ? 0 : 1}">${resmi ? "Cabut tanda" : "Tandai official"}</button></td>
+    </tr>`;
+  }).join("") || '<tr><td colspan="5" class="kosong">Belum ada room</td></tr>';
+
+  $("isi").innerHTML = `<h1>Room Official</h1>
+    <div class="baris"><button class="tbl" id="buatRoom">+ Buat room official</button></div>
+    <div class="kartu tbltabel"><table>
+      <tr><th>Nama room</th><th>Nomor</th><th>Pemilik</th><th>Tanda</th><th>Aksi</th></tr>
+      ${rows}
+    </table></div>
+    <div class="catatan">Room official tampil di daftar room aplikasi dengan lencana OFFICIAL, di daftar maupun di dalam room.</div>`;
+
+  document.querySelectorAll("[data-tanda]").forEach((b) => {
+    b.onclick = async () => {
+      await updateDoc(doc(db, "rooms", b.dataset.tanda), { official: b.dataset.nilai === "1" });
+      HAL.roomofficial();
+    };
+  });
+
+  $("buatRoom").onclick = () => modal("Buat room official", `
+    <label>Nama room</label><input id="roNama" placeholder="RAPS STAR OFFICIAL">
+    <label>ID atau UID pemilik</label><input id="roPemilik" placeholder="10010227">
+    <label>Jumlah mic</label><input id="roMic" type="number" value="8">
+    <label>Pengumuman (opsional)</label><input id="roUmum" placeholder="Selamat datang di room resmi">
+    <label>Nomor room (opsional)</label><input id="roNo" placeholder="0001">
+    <div class="catatan">Room langsung dibuat dengan tanda OFFICIAL dan tanpa PIN.</div>`,
+  async () => {
+    const nama = $("roNama").value.trim();
+    if (!nama) throw new Error("Nama room wajib diisi.");
+    const uidPemilik = await uidDariId($("roPemilik").value);
+    let namaPemilik = "";
+    try {
+      const u = await getDoc(doc(db, "users", uidPemilik));
+      if (u.exists()) namaPemilik = u.data().name || "";
+    } catch (e) {}
+    const no = $("roNo").value.trim() || String(Math.floor(1000 + Math.random() * 9000));
+    const ref = doc(collection(db, "rooms"));
+    await setDoc(ref, {
+      roomNo: no,
+      name: nama,
+      ownerUid: uidPemilik,
+      ownerName: namaPemilik || "Official",
+      announcement: $("roUmum").value.trim(),
+      micCount: Number($("roMic").value || 8),
+      lockHash: "",
+      online: 0,
+      lockedSeats: [],
+      admins: [],
+      pinned: true,
+      pinnedAt: Date.now(),
+      official: true,
+      createdAt: Date.now(),
+    });
+    HAL.roomofficial();
+  });
+};
+
 // pasangGiftAwal

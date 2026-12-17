@@ -27,6 +27,7 @@ window.addEventListener("error", (ev) => { const e = document.getElementById("pe
 window.addEventListener("unhandledrejection", (ev) => { const e = document.getElementById("pesanMasuk"); if (e) { e.className = "pesan"; e.textContent = "Kesalahan: " + (ev.reason?.message || ev.reason || "tidak diketahui"); } });
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+const ASET_ID = "https://raw.githubusercontent.com/tagalungpey-stack/RAPS-STAR-APK/main/aset/idlvl";
 const db = getFirestore(app);
 const rtdbBaru = getDatabaseBaru(app);
 
@@ -748,7 +749,7 @@ HAL.idkhusus = async () => {
 
   const barisPiringan = Array.from({ length: 9 }, (_, i) => i + 1).map((lv) => `
     <div class="dua"><div><label>Level ${lv}</label>
-      <input id="pl${lv}" value="${aman(piringan[lv] || "")}" placeholder="https://.../idlvl${lv}.svga"></div></div>`).join("");
+      <input id="pl${lv}" value="${aman(piringan[lv] || ASET_ID + lv + ".svga")}" placeholder="https://.../idlvl${lv}.svga"></div></div>`).join("");
 
   $("isi").innerHTML = `<h1>ID Khusus</h1>
     <div class="baris">

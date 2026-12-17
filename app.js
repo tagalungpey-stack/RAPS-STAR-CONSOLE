@@ -487,7 +487,7 @@ async function halamanVipConfig(slot, judul) {
     .filter((x) => (x.slot || "") === slot && x.meta !== true);
   const kartu = item.map((x) => `
     <div class="kartu item">
-      <div class="gbr" style="background-image:url('${aman(x.url || "")}')"></div>
+      <div class="gbr" style="background-image:url('${aman(x.url || "")}');display:flex;align-items:center;justify-content:center;color:#7c8bb3;font-size:12px">${x.kind === "svga" ? "SVGA" : ""}</div>
       <div class="info"><b>${aman(x.name || x.id)}</b>
         <span>${angka(x.price)} coin · ${angka(x.days)} hari</span>
         <span>${aman(x.id)}</span>
@@ -527,7 +527,42 @@ async function halamanVipConfig(slot, judul) {
 HAL.frame = () => halamanVipConfig("frame", "Frame");
 HAL.vip = () => halamanVipConfig("vip", "VIP");
 HAL.medali = () => halamanVipConfig("medal", "Medali");
-HAL.badge = () => halamanVipConfig("badge", "VIP Badge");
+HAL.badge = async () => {
+  await halamanVipConfig("badge", "VIP Badge");
+  // Tombol impor ID Level animasi (SVGA) ke Store, kategori Lencana.
+  const baris = document.querySelector("#isi .baris");
+  if (!baris || document.getElementById("impLevel")) return;
+  const b = document.createElement("button");
+  b.className = "tbl"; b.id = "impLevel"; b.style.background = "#16a34a";
+  b.textContent = "Impor ID Level 4, 7, 9";
+  const info = document.createElement("div");
+  info.className = "pesan"; info.id = "impPesan";
+  baris.appendChild(b); baris.after(info);
+  b.onclick = async () => {
+    const dasar = "https://tagalungpey-stack.github.io/RAPS-STAR-APK/aset/";
+    const daftar = [
+      { n: 4, file: "idlvl4.svga", harga: 1000 },
+      { n: 7, file: "idlvl7.svga", harga: 1250 },
+      { n: 9, file: "idlvl9.svga", harga: 1500 }
+    ];
+    info.className = "pesan info"; info.textContent = "Menyimpan…";
+    try {
+      let k = 0;
+      for (const d of daftar) {
+        const id = "panel_idlvl" + d.n;
+        await setDoc(doc(db, "vipConfig", id), {
+          id, slot: "badge", name: "ID Level " + d.n, url: dasar + d.file, kind: "svga",
+          price: d.harga, days: 30, order: Date.now() + k,
+          store: true, meta: false, hasData: false, updatedAt: Date.now()
+        }, { merge: true });
+        k++;
+      }
+      info.className = "pesan ok";
+      info.textContent = "ID Level 4, 7, 9 tersimpan. Buka Store > Lencana di aplikasi.";
+      setTimeout(() => bukaHalaman(halAktif), 1200);
+    } catch (e) { info.className = "pesan"; info.textContent = "Gagal: " + galat(e); }
+  };
+};
 
 /* ================= HALAMAN: ID cantik ================= */
 HAL.idcantik = async () => {
@@ -535,7 +570,7 @@ HAL.idcantik = async () => {
   const item = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => (x.slot || "") === "uid");
   const kartu = item.map((x) => `
     <div class="kartu item">
-      <div class="gbr" style="background-image:url('${aman(x.url || "")}');display:flex;align-items:center;justify-content:center;color:#7c8bb3;font-size:12px">${x.kind === "svga" ? "SVGA" : ""}</div>
+      <div class="gbr" style="background-image:url('${aman(x.url || "")}')"></div>
       <div class="info"><b>${aman(x.name || x.id)}</b>
         <span>Nomor: ${aman(x.customId || "-")}</span>
         <span>${angka(x.price)} coin · ${angka(x.days)} hari</span>
@@ -544,8 +579,7 @@ HAL.idcantik = async () => {
 
   $("isi").innerHTML = `<h1>ID Cantik</h1>
     <div class="baris"><button class="tbl" id="tambahId">+ New ID Cantik</button>
-      <button class="tbl biru" id="massalId">Tambah banyak nomor</button>
-      <button class="tbl" id="impLevel" style="background:#16a34a">Impor ID Level 4, 7, 9</button></div>
+      <button class="tbl biru" id="massalId">Tambah banyak nomor</button></div>
     <div id="massalPesan" class="pesan"></div>
     <div class="kisi">${kartu}</div>`;
 
@@ -574,37 +608,6 @@ HAL.idcantik = async () => {
       $("massalPesan").className = "pesan ok";
       $("massalPesan").textContent = n + " nomor cantik masuk Store.";
     });
-
-  // Daftarkan ID Level animasi (SVGA) ke Store lewat katalog panel.
-  $("impLevel").onclick = async () => {
-    const dasar = "https://tagalungpey-stack.github.io/RAPS-STAR-APK/aset/";
-    const daftar = [
-      { n: "LV4", file: "idlvl4.svga", harga: 1000 },
-      { n: "LV7", file: "idlvl7.svga", harga: 1250 },
-      { n: "LV9", file: "idlvl9.svga", harga: 1500 }
-    ];
-    $("massalPesan").className = "pesan info";
-    $("massalPesan").textContent = "Menyimpan…";
-    try {
-      let k = 0;
-      for (const d of daftar) {
-        const id = "uid_" + d.n;
-        await setDoc(doc(db, "vipConfig", id), {
-          id, slot: "uid", name: "ID Level " + d.n.slice(2), customId: d.n,
-          url: dasar + d.file, kind: "svga",
-          price: d.harga, days: 30,
-          order: Date.now() + k, store: true, meta: false, hasData: false, updatedAt: Date.now()
-        }, { merge: true });
-        k++;
-      }
-      $("massalPesan").className = "pesan ok";
-      $("massalPesan").textContent = "ID Level 4, 7, 9 masuk Store (kategori Unique ID).";
-      setTimeout(() => bukaHalaman(halAktif), 900);
-    } catch (e) {
-      $("massalPesan").className = "pesan";
-      $("massalPesan").textContent = "Gagal: " + galat(e);
-    }
-  };
 
   $("tambahId").onclick = () => modal("New ID Cantik", `
     <label>ID item</label><input id="iId" placeholder="uid_100000">

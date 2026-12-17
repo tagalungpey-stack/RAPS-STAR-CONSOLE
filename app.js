@@ -170,7 +170,7 @@ const JUDUL = {
   dashboard: "Dashboard", user: "User", manager: "Manager", admin: "Admin", seller: "Coin Seller",
   frame: "Frame", banner: "Banner", vip: "VIP", game: "Game", coin: "Coin", blokir: "Blokir", diagnosa: "Diagnosa", rilis: "Rilis", vip19: "VIP 1-9", gift: "Gift", tag: "Tag Official",
   medali: "Medali", badge: "VIP Badge", idunik: "ID Unik", idcantik: "ID Cantik", cashback: "Cashback",
-  idkhusus: "ID Khusus"
+  idkhusus: "ID Khusus", idk_daftar: "ID Khusus · Daftar ID", idk_kategori: "ID Khusus · Kategori", idk_piringan: "ID Khusus · Piringan per Level", idk_beri: "ID Khusus · Beri ID", idk_riwayat: "ID Khusus · Riwayat"
 };
 const HAL = {};
 let halAktif = "dashboard";
@@ -719,180 +719,275 @@ HAL.idunik = async () => {
 };
 
 
-/* ================= HALAMAN: ID Khusus (port modul SpecialId) ================= */
-const EFEK_ID = ["static", "glow", "flow_gradient", "pulse", "shimmer", "neon", "sparkle", "wave", "shine"];
-const WARNA_ID = ["#FFD54F", "#FF7043", "#42A5F5", "#EC407A"];
-
-function kartuWareId(x) {
+/* ================= HALAMAN: ID Khusus (5 halaman, mengikuti modul SpecialId) ================= */
+const EFEK_ID = [
+  ["static", "Diam"], ["glow", "Menyala"], ["flow_gradient", "Gradasi mengalir"], ["pulse", "Berdenyut"],
+  ["shimmer", "Kilau (mengkilap)"], ["neon", "Neon"], ["sparkle", "Berkilau"], ["wave", "Gelombang"], ["shine", "Kilau"]
+];
+const KILAU_ID = [["lewat", "Lewat (garis cahaya melintas)"], ["berkedip", "Berkedip"], ["denyut", "Denyut halus"]];
+const WARNA_ID = ["#00C2FF", "#00C2FF", "#FF2BD6", "#FF2BD6"];
+const warnaGrad = (x) => {
   const c = [x.c1, x.c2, x.c3, x.c4].filter(Boolean);
-  const grad = c.length ? `linear-gradient(90deg,${c.join(",")})` : "#8ea0c0";
-  return `<div class="kartu item">
-    <div class="gbr" style="background:#0b1120;display:flex;align-items:center;justify-content:center">
-      <b style="font-size:20px;background:${grad};-webkit-background-clip:text;background-clip:text;color:transparent">${aman(x.value || x.id)}</b>
-    </div>
-    <div class="info"><b>${aman(x.value || x.id)}</b>
-      <span>${aman(x.kategori || "Umum")} · piringan Lv ${angka(x.plateLevel || 0)} · ${aman(x.effect || "static")}</span>
-      <span>${angka(x.price)} coin · ${angka(x.days)} hari · ${x.dijual === false ? "tidak dijual" : "dijual"}</span>
-      <div class="aksi">
-        <button class="tbl kecil" data-edit="${aman(x.id)}">Ubah</button>
-        <button class="tbl kecil merah" data-hapus="${aman(x.id)}">Hapus</button>
-      </div>
-    </div></div>`;
-}
+  return c.length ? `linear-gradient(90deg,${c.join(",")})` : "#8ea0c0";
+};
+const KIRI_SUB = [["idk_daftar", "Daftar ID"], ["idk_kategori", "Kategori"], ["idk_piringan", "Piringan per Level"], ["idk_beri", "Beri ID"], ["idk_riwayat", "Riwayat"]];
+const subNav = (aktif) => `<div class="baris" style="flex-wrap:wrap;margin-bottom:10px">${KIRI_SUB.map(([k, t]) =>
+  `<button class="tbl kecil ${k === aktif ? "" : "abu"}" data-sub="${k}">${t}</button>`).join("")}</div>`;
+const pasangSub = () => document.querySelectorAll("[data-sub]").forEach((b) => { b.onclick = () => bukaHalaman(b.dataset.sub); });
 
-HAL.idkhusus = async () => {
+/** Muat semua ID khusus, kategori, piringan. */
+async function muatIdk() {
   const snap = await getDocs(collection(db, "vipConfig"));
   const daftar = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => x.slot === "idkhusus");
-  const docPiringan = await getDoc(doc(db, "settings", "sidPlates"));
-  const piringan = docPiringan.exists() ? (docPiringan.data().levels || {}) : {};
-  const kartu = daftar.map(kartuWareId).join("") || '<div class="kosong">Belum ada ID khusus</div>';
+  daftar.sort((a, b) => (a.order || 0) - (b.order || 0));
+  const kat = await getDoc(doc(db, "settings", "sidCategories"));
+  const kategori = kat.exists() ? (kat.data().list || []) : [];
+  const pl = await getDoc(doc(db, "settings", "sidPlates"));
+  const piringan = pl.exists() ? (pl.data().levels || {}) : {};
+  return { daftar, kategori, piringan };
+}
 
-  const barisPiringan = Array.from({ length: 9 }, (_, i) => i + 1).map((lv) => `
-    <div class="dua"><div><label>Level ${lv}</label>
-      <input id="pl${lv}" value="${aman(piringan[lv] || ASET_ID + lv + ".svga")}" placeholder="https://.../idlvl${lv}.svga"></div></div>`).join("");
+/** Tulis ID khusus ke Firestore DAN Realtime Database (sumber utama Store). */
+async function simpanItemIdk(x) {
+  await setDoc(doc(db, "vipConfig", x.id), x, { merge: true });
+  try { await setBaru(rRefBaru(rtdbBaru, "vipCfg/" + x.id), x); } catch (e) { }
+}
+async function hapusItemIdk(id) {
+  await deleteDoc(doc(db, "vipConfig", id));
+  try { await hapusBaru(rRefBaru(rtdbBaru, "vipCfg/" + id)); } catch (e) { }
+}
 
-  $("isi").innerHTML = `<h1>ID Khusus</h1>
-    <div class="baris">
-      <button class="tbl" id="tambahIdk">+ New ID Khusus</button>
-      <button class="tbl biru" id="beriIdk">Beri ID ke user</button>
-      <button class="tbl" id="muatRiwayat">Riwayat</button>
-    </div>
+/** Kapsul pratinjau: angka di dalam kapsul bergradasi, persis seperti di aplikasi. */
+function pratinjauKapsul(x) {
+  const r = Number(x.radius ?? 20), t = Number(x.tinggi ?? 22), f = Number(x.angka ?? 15);
+  return `<span style="display:inline-flex;align-items:center;justify-content:center;min-width:64px;height:${t}px;padding:0 10px;border-radius:${r}px;background:${warnaGrad(x)};color:#fff;font-weight:800;font-size:${f}px;text-shadow:0 1px 2px rgba(0,0,0,.45)">${aman(x.value || x.id)}</span>`;
+}
+
+/* ---- 1. Daftar ID ---- */
+HAL.idkhusus = HAL.idk_daftar = async () => {
+  const { daftar, kategori } = await muatIdk();
+  const kartu = daftar.map((x) => `
+    <div class="kartu item">
+      <div class="gbr" style="background:#0b1120;display:flex;align-items:center;justify-content:center">${pratinjauKapsul(x)}</div>
+      <div class="info"><b>ID ${aman(x.value || x.id)}</b>
+        <span>${aman(x.kategori || "Umum")} · piringan Lv ${angka(x.plateLevel || 0)} · ${aman(x.effect || "static")}</span>
+        <span>${angka(x.price)} coin · ${angka(x.days)} hari · ${x.dijual === false ? "tidak dijual" : "dijual di Store"}${x.aktif === false ? " · nonaktif" : ""}</span>
+        <span>Pemilik: ${aman(x.pemilik || "-")}</span>
+        <div class="aksi">
+          <button class="tbl kecil" data-edit="${aman(x.id)}">Edit</button>
+          <button class="tbl kecil merah" data-hapus="${aman(x.id)}">Delete</button>
+        </div>
+      </div></div>`).join("") || '<div class="kosong">Belum ada ID khusus</div>';
+
+  $("isi").innerHTML = `<h1>ID Khusus · Daftar ID</h1>${subNav("idk_daftar")}
+    <div class="baris"><button class="tbl" id="tambahIdk">+ New</button>
+      <button class="tbl biru" id="kirimStore">Kirim semua ke Store</button></div>
     <div id="pesanIdk" class="pesan"></div>
-    <div class="kisi">${kartu}</div>
-    <h1 style="margin-top:26px">Piringan per level</h1>
-    <div class="catatan">Tautan animasi SVGA atau gambar untuk tiap level ID. Dipakai aplikasi di samping angka ID.</div>
-    ${barisPiringan}
+    <div class="kisi">${kartu}</div>`;
+  pasangSub();
+
+  const stepper = (id, label, ket, nilai, min, max) => `
+    <label>${label}</label><div class="catatan">${ket}</div>
+    <div class="baris" style="gap:6px"><button type="button" class="tbl kecil abu" data-kurang="${id}">−</button>
+    <input id="${id}" type="number" min="${min}" max="${max}" value="${nilai}" style="max-width:110px;text-align:center">
+    <button type="button" class="tbl kecil abu" data-tambah="${id}">+</button></div>`;
+
+  const form = (lama) => {
+    const k = ["Umum", ...kategori.filter((n) => n && n !== "Umum")];
+    modal(lama ? "Edit ID Khusus" : "New ID Khusus", `
+      <label>ID (2-10 huruf/angka) *</label><input id="wValue" value="${aman(lama?.value || "")}" placeholder="RAPS77">
+      <label>Kategori</label><select id="wKat">${k.map((n) => `<option ${((lama?.kategori || "Umum") === n) ? "selected" : ""}>${aman(n)}</option>`).join("")}</select>
+      <div class="dua"><div><label>Harga (koin)</label><input id="wHarga" type="number" value="${Number(lama?.price ?? 5000)}"></div>
+        <div><label>Hari</label><input id="wHari" type="number" value="${Number(lama?.days ?? 30)}"></div></div>
+      <div class="dua"><div><label>Piringan level (0-9)</label><input id="wPlate" type="number" min="0" max="9" value="${Number(lama?.plateLevel || 0)}"></div>
+        <div><label>Efek</label><select id="wEfek">${EFEK_ID.map(([v, t]) => `<option value="${v}" ${lama?.effect === v ? "selected" : ""}>${t}</option>`).join("")}</select></div></div>
+      <label>Warna (4 titik gradasi)</label>
+      <div class="dua"><input id="wC1" type="color" value="${aman(lama?.c1 || WARNA_ID[0])}"><input id="wC2" type="color" value="${aman(lama?.c2 || WARNA_ID[1])}"></div>
+      <div class="dua"><input id="wC3" type="color" value="${aman(lama?.c3 || WARNA_ID[2])}"><input id="wC4" type="color" value="${aman(lama?.c4 || WARNA_ID[3])}"></div>
+      ${stepper("wRadius", "Radius kapsul", "Kelengkungan sudut kapsul. 0 = kotak, 20 = bulat, 40 = bulat penuh.", Number(lama?.radius ?? 20), 0, 40)}
+      ${stepper("wTinggi", "Tinggi kapsul (px)", "Tinggi kolom angka di belakang ID. 22 = pendek (bawaan), 26 = setinggi piringan SVGA.", Number(lama?.tinggi ?? 22), 14, 40)}
+      ${stepper("wAngka", "Ukuran angka (px)", "Besar angka ID di dalam kapsul. Makin besar makin menonjol.", Number(lama?.angka ?? 15), 10, 28)}
+      <label>Gaya kilau</label><select id="wKilau">${KILAU_ID.map(([v, t]) => `<option value="${v}" ${lama?.kilau === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+      <label>Warna kilau</label><div class="catatan">Warna garis cahaya yang lewat di atas angka. Dipakai kalau efek = Kilau (mengkilap).</div>
+      <input id="wKilauW" type="color" value="${aman(lama?.kilauWarna || "#FFFFFF")}">
+      <label>Pemilik (opsional, UID/ID resmi)</label><input id="wPemilik" value="${aman(lama?.pemilik || "")}" placeholder="kosongkan = dijual ke semua">
+      <label><input type="checkbox" id="wAktif" ${lama?.aktif === false ? "" : "checked"} style="width:auto"> Aktif</label>
+      <label><input type="checkbox" id="wJual" ${lama?.dijual === false ? "" : "checked"} style="width:auto"> Dijual di Store aplikasi</label>`,
+      async () => {
+        const value = $("wValue").value.trim().toUpperCase();
+        if (!/^[A-Z0-9]{2,10}$/.test(value)) throw new Error("ID harus 2-10 huruf atau angka.");
+        const id = lama?.id || ("sid_" + value);
+        if (daftar.find((x) => x.value === value && x.id !== id)) throw new Error("ID itu sudah ada.");
+        const plate = Math.max(0, Math.min(9, Number($("wPlate").value || 0)));
+        const dijual = $("wJual").checked;
+        await simpanItemIdk({
+          id, slot: "idkhusus", value, name: "ID " + value, kategori: $("wKat").value,
+          price: Number($("wHarga").value || 0), days: Math.max(1, Number($("wHari").value || 30)),
+          plateLevel: plate, effect: $("wEfek").value,
+          c1: $("wC1").value, c2: $("wC2").value, c3: $("wC3").value, c4: $("wC4").value,
+          radius: Number($("wRadius").value || 20), tinggi: Number($("wTinggi").value || 22), angka: Number($("wAngka").value || 15),
+          kilau: $("wKilau").value, kilauWarna: $("wKilauW").value,
+          pemilik: $("wPemilik").value.trim(), aktif: $("wAktif").checked, dijual,
+          // store=true membuat item muncul di Store aplikasi (kategori ID Khusus).
+          store: dijual && $("wAktif").checked, meta: false, kind: "image", url: "", hasData: false,
+          order: lama?.order || Date.now(), updatedAt: Date.now(),
+        });
+      });
+    document.querySelectorAll("[data-kurang]").forEach((b) => { b.onclick = () => { const i = $(b.dataset.kurang); i.value = Math.max(Number(i.min), Number(i.value) - 1); }; });
+    document.querySelectorAll("[data-tambah]").forEach((b) => { b.onclick = () => { const i = $(b.dataset.tambah); i.value = Math.min(Number(i.max), Number(i.value) + 1); }; });
+  };
+  $("tambahIdk").onclick = () => form(null);
+  document.querySelectorAll("[data-edit]").forEach((b) => { b.onclick = () => form(daftar.find((x) => x.id === b.dataset.edit)); });
+  document.querySelectorAll("[data-hapus]").forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm("Hapus ID khusus ini dari panel dan Store?")) return;
+      await hapusItemIdk(b.dataset.hapus);
+      bukaHalaman("idk_daftar");
+    };
+  });
+  $("kirimStore").onclick = async () => {
+    tulis("pesanIdk", "Mengirim ke Store…", "info");
+    try {
+      for (const x of daftar) await simpanItemIdk({ ...x, store: x.dijual !== false && x.aktif !== false, updatedAt: Date.now() });
+      tulis("pesanIdk", daftar.length + " ID dikirim ke Store aplikasi.", "ok");
+    } catch (e) { tulis("pesanIdk", "Gagal: " + galat(e)); }
+  };
+};
+
+/* ---- 2. Kategori ---- */
+HAL.idk_kategori = async () => {
+  const { kategori } = await muatIdk();
+  const simpanKat = async (list) => {
+    await setDoc(doc(db, "settings", "sidCategories"), { list, updatedAt: Date.now() }, { merge: true });
+    try { await setBaru(rRefBaru(rtdbBaru, "sidCategories"), list); } catch (e) { }
+  };
+  const baris = kategori.map((n, i) => `<tr><td>${i + 1}</td><td>${aman(n)}</td>
+    <td><button class="tbl kecil merah" data-hapuskat="${i}">Delete</button></td></tr>`).join("")
+    || '<tr><td colspan="3" class="kosong">Belum ada kategori (selain Umum)</td></tr>';
+  $("isi").innerHTML = `<h1>ID Khusus · Kategori</h1>${subNav("idk_kategori")}
+    <div class="baris"><input id="katBaru" placeholder="Nama kategori, mis. Sultan" style="max-width:260px">
+      <button class="tbl" id="tambahKat">+ New</button></div>
+    <div id="pesanIdk" class="pesan"></div>
+    <div class="kartu tbltabel"><table><thead><tr><th>Urutan</th><th>Nama</th><th></th></tr></thead><tbody>${baris}</tbody></table></div>`;
+  pasangSub();
+  $("tambahKat").onclick = async () => {
+    const n = $("katBaru").value.trim();
+    if (!n) return;
+    if (kategori.includes(n)) { tulis("pesanIdk", "Kategori itu sudah ada."); return; }
+    await simpanKat([...kategori, n]);
+    bukaHalaman("idk_kategori");
+  };
+  document.querySelectorAll("[data-hapuskat]").forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm("Hapus kategori ini?")) return;
+      await simpanKat(kategori.filter((_, i) => i !== Number(b.dataset.hapuskat)));
+      bukaHalaman("idk_kategori");
+    };
+  });
+};
+
+/* ---- 3. Piringan per Level ---- */
+HAL.idk_piringan = async () => {
+  const { piringan } = await muatIdk();
+  const baris = Array.from({ length: 9 }, (_, i) => i + 1).map((lv) => `
+    <div class="kartu"><div class="baris" style="align-items:center">
+      <b style="min-width:64px">Level ${lv}</b>
+      <input id="pl${lv}" value="${aman(piringan[lv] || ASET_ID + lv + ".svga")}" placeholder="https://.../idlvl${lv}.svga" style="flex:1">
+    </div>
+    <div class="catatan">Format: SVGA, WebP, GIF atau gambar. Tempel tautannya di atas.</div></div>`).join("");
+  $("isi").innerHTML = `<h1>ID Khusus · Piringan per Level</h1>${subNav("idk_piringan")}
+    ${baris}
     <div class="baris"><button class="tbl" id="simpanPiringan" style="background:#16a34a">Simpan piringan</button></div>
-    <div id="isiRiwayat"></div>`;
-
-  const simpanWare = (lama) => modal(lama ? "Ubah ID Khusus" : "New ID Khusus", `
-    <label>Nilai ID (2-10 huruf/angka)</label><input id="wValue" value="${aman(lama?.value || "")}" placeholder="RAPS77">
-    <label>Kategori</label><input id="wKat" value="${aman(lama?.kategori || "Umum")}" placeholder="Umum / Sultan / Event">
-    <div class="dua"><div><label>Harga coin</label><input id="wHarga" type="number" value="${Number(lama?.price || 5000)}"></div>
-      <div><label>Hari</label><input id="wHari" type="number" value="${Number(lama?.days || 30)}"></div></div>
-    <div class="dua"><div><label>Level piringan (0-9)</label><input id="wPlate" type="number" value="${Number(lama?.plateLevel || 0)}"></div>
-      <div><label>Efek teks</label><select id="wEfek">${EFEK_ID.map((e) => `<option ${lama?.effect === e ? "selected" : ""}>${e}</option>`).join("")}</select></div></div>
-    <label>Warna 1-4 (gradasi)</label>
-    <div class="dua">
-      <input id="wC1" value="${aman(lama?.c1 || WARNA_ID[0])}">
-      <input id="wC2" value="${aman(lama?.c2 || WARNA_ID[1])}">
-    </div>
-    <div class="dua">
-      <input id="wC3" value="${aman(lama?.c3 || "")}" placeholder="warna 3 (opsional)">
-      <input id="wC4" value="${aman(lama?.c4 || "")}" placeholder="warna 4 (opsional)">
-    </div>
-    <label><input type="checkbox" id="wJual" ${lama?.dijual === false ? "" : "checked"} style="width:auto"> Dijual di aplikasi</label>`,
-    async () => {
-      const value = $("wValue").value.trim().toUpperCase();
-      if (!/^[A-Z0-9]{2,10}$/.test(value)) throw new Error("Nilai ID 2-10 huruf atau angka.");
-      const id = lama?.id || ("sid_" + value);
-      const bentrok = daftar.find((x) => x.value === value && x.id !== id);
-      if (bentrok) throw new Error("Nilai ID itu sudah dipakai.");
-      await setDoc(doc(db, "vipConfig", id), {
-        id, slot: "idkhusus", value, kategori: $("wKat").value.trim() || "Umum",
-        price: Number($("wHarga").value || 0), days: Number($("wHari").value || 30),
-        plateLevel: Number($("wPlate").value || 0), effect: $("wEfek").value,
-        c1: $("wC1").value.trim(), c2: $("wC2").value.trim(),
-        c3: $("wC3").value.trim(), c4: $("wC4").value.trim(),
-        dijual: $("wJual").checked, aktif: true, order: Date.now(), updatedAt: Date.now(),
-      }, { merge: true });
-    });
-
-  $("tambahIdk").onclick = () => simpanWare(null);
-
+    <div id="pesanIdk" class="pesan"></div>`;
+  pasangSub();
   $("simpanPiringan").onclick = async () => {
     const levels = {};
-    for (let lv = 1; lv <= 9; lv++) {
-      const u = $("pl" + lv).value.trim();
-      if (u) levels[lv] = u;
-    }
+    for (let lv = 1; lv <= 9; lv++) { const u = $("pl" + lv).value.trim(); if (u) levels[lv] = u; }
     tulis("pesanIdk", "Menyimpan piringan…", "info");
     try {
       await setDoc(doc(db, "settings", "sidPlates"), { levels, updatedAt: Date.now() }, { merge: true });
+      try { await setBaru(rRefBaru(rtdbBaru, "sidPlates"), levels); } catch (e) { }
       tulis("pesanIdk", "Piringan level tersimpan.", "ok");
     } catch (e) { tulis("pesanIdk", "Gagal: " + galat(e)); }
   };
+};
 
-  $("beriIdk").onclick = () => {
-    if (!daftar.length) { tulis("pesanIdk", "Buat ID khusus dulu di katalog.", ""); return; }
-    modal("Beri ID ke user", `
+/* ---- 4. Beri ID ---- */
+HAL.idk_beri = async () => {
+  const { daftar } = await muatIdk();
+  $("isi").innerHTML = `<h1>ID Khusus · Beri ID</h1>${subNav("idk_beri")}
+    <div class="kartu">
       <label>ID resmi atau UID user</label><input id="bUid" placeholder="10010227">
-      <label>ID khusus</label><select id="bWare">${daftar.map((x) => `<option value="${aman(x.id)}">${aman(x.value)} (Lv ${angka(x.plateLevel || 0)})</option>`).join("")}</select>
-      <label>Durasi hari (kosongkan untuk permanen)</label><input id="bHari" type="number" value="30">`,
-      async () => {
-        const uid = await uidDari($("bUid").value);
-        const wid = $("bWare").value;
-        const hari = Number($("bHari").value || 0);
-        const w = daftar.find((x) => x.id === wid);
+      <label>ID khusus</label><select id="bWare">${daftar.map((x) => `<option value="${aman(x.id)}">${aman(x.value)} (Lv ${angka(x.plateLevel || 0)})</option>`).join("") || "<option value=''>Belum ada ID khusus</option>"}</select>
+      <label>Durasi hari (0 = permanen)</label><input id="bHari" type="number" value="30">
+      <div class="baris"><button class="tbl" id="kirimBeri">Beri ID</button></div>
+      <div id="pesanIdk" class="pesan"></div>
+    </div>`;
+  pasangSub();
+  $("kirimBeri").onclick = async () => {
+    try {
+      tulis("pesanIdk", "Memasang…", "info");
+      const uid = await uidDari($("bUid").value);
+      const wid = $("bWare").value;
+      if (!wid) throw new Error("Pilih ID khusus dulu.");
+      const hari = Number($("bHari").value || 0);
+      const w = daftar.find((x) => x.id === wid);
+      const ref = doc(db, "wallets", uid);
+      const lama = await getDoc(ref);
+      const data = lama.exists() ? lama.data() : {};
+      const sid = { ...(data.sid || {}) };
+      sid[wid] = hari > 0 ? Date.now() + hari * 86400000 : 0;
+      const riwayat = Array.isArray(data.sidRiwayat) ? data.sidRiwayat : [];
+      riwayat.push({ at: Date.now(), wareId: wid, value: w?.value || "", aksi: "beri", hari, oleh: auth.currentUser?.email || "panel" });
+      const isi = { uid, sid, sidWorn: wid, sidAt: Date.now(), sidRiwayat: riwayat.slice(-40), diperbarui: Date.now() };
+      await setDoc(ref, isi, { merge: true });
+      await setDoc(doc(db, "users", uid), isi, { merge: true });
+      tulis("pesanIdk", "ID " + (w?.value || "") + " diberikan dan langsung dipakai.", "ok");
+    } catch (e) { tulis("pesanIdk", "Gagal: " + galat(e)); }
+  };
+};
+
+/* ---- 5. Riwayat ---- */
+HAL.idk_riwayat = async () => {
+  $("isi").innerHTML = `<h1>ID Khusus · Riwayat</h1>${subNav("idk_riwayat")}<div id="isiRiwayat"><div class="catatan">Memuat riwayat…</div></div>`;
+  pasangSub();
+  const box = $("isiRiwayat");
+  try {
+    const q = query(collection(db, "wallets"), orderBy("sidAt", "desc"), limit(50));
+    const hasil = await getDocs(q);
+    const baris = [];
+    for (const d of hasil.docs) {
+      const data = d.data();
+      const riwayat = Array.isArray(data.sidRiwayat) ? data.sidRiwayat : [];
+      for (const r of riwayat.slice(-3).reverse()) {
+        baris.push(`<tr>
+          <td>${aman(await namaUser(d.id))}<br><span class="lencana">${aman(d.id.slice(0, 10))}</span></td>
+          <td>${aman(r.value || "-")}</td>
+          <td>${aman(r.aksi || "-")}${r.hari ? " · " + angka(r.hari) + " hari" : ""}</td>
+          <td>${new Date(r.at).toLocaleString("id-ID")}<br><span class="lencana">${aman(r.oleh || "")}</span></td></tr>`);
+      }
+      if (data.sidWorn) baris.push(`<tr><td colspan="3" style="color:#8ea0c0">↳ sedang dipakai: ${aman(data.sidWorn)}</td>
+        <td><button class="tbl kecil merah" data-cabutsid="${aman(d.id)}">Cabut</button></td></tr>`);
+    }
+    box.innerHTML = `<div class="kartu tbltabel"><table><thead><tr><th>User</th><th>ID</th><th>Aksi</th><th>Waktu</th></tr></thead>
+      <tbody>${baris.join("") || '<tr><td colspan="4" class="kosong">Belum ada riwayat</td></tr>'}</tbody></table></div>`;
+    box.querySelectorAll("[data-cabutsid]").forEach((b) => {
+      b.onclick = async () => {
+        if (!confirm("Cabut ID khusus user ini?")) return;
+        const uid = b.dataset.cabutsid;
         const ref = doc(db, "wallets", uid);
         const lama = await getDoc(ref);
         const data = lama.exists() ? lama.data() : {};
-        const sid = { ...(data.sid || {}) };
-        sid[wid] = hari > 0 ? Date.now() + hari * 86400000 : 0;
         const riwayat = Array.isArray(data.sidRiwayat) ? data.sidRiwayat : [];
-        riwayat.push({ at: Date.now(), wareId: wid, value: w?.value || "", aksi: "beri", hari, oleh: auth.currentUser?.email || "panel" });
-        const isi = {
-          uid, sid, sidWorn: wid, sidAt: Date.now(),
-          sidRiwayat: riwayat.slice(-40), diperbarui: Date.now(),
-        };
-        // Ditulis ke dompet DAN ke dokumen user, supaya aplikasi versi lama
-        // maupun baru sama-sama menemukan ID yang sedang dipakai.
-        await setDoc(ref, isi, { merge: true });
-        await setDoc(doc(db, "users", uid), isi, { merge: true });
-        tulis("pesanIdk", "ID " + (w?.value || "") + " diberikan dan langsung dipakai.", "ok");
-      });
-  };
-
-  $("muatRiwayat").onclick = async () => {
-    const box = $("isiRiwayat");
-    box.innerHTML = '<div class="catatan">Memuat riwayat…</div>';
-    try {
-      const q = query(collection(db, "wallets"), orderBy("sidAt", "desc"), limit(50));
-      const hasil = await getDocs(q);
-      const baris = [];
-      for (const d of hasil.docs) {
-        const data = d.data();
-        const riwayat = Array.isArray(data.sidRiwayat) ? data.sidRiwayat : [];
-        const terakhir = riwayat[riwayat.length - 1];
-        baris.push(`<tr>
-          <td>${aman(await namaUser(d.id))}<br><span class="lencana">${aman(d.id.slice(0, 10))}</span></td>
-          <td>${aman(terakhir?.value || (data.sidWorn ? "dipakai" : "-"))}</td>
-          <td>${aman(terakhir?.aksi || "-")} · ${terakhir ? new Date(terakhir.at).toLocaleDateString("id-ID") : "-"}</td>
-          <td><button class="tbl kecil merah" data-cabutsid="${aman(d.id)}">Cabut</button></td></tr>`);
-      }
-      box.innerHTML = `<h1 style="margin-top:26px">Riwayat ID Khusus</h1>
-        <div class="kartu tbltabel"><table><thead><tr><th>User</th><th>ID</th><th>Aksi</th><th></th></tr></thead>
-        <tbody>${baris.join("") || '<tr><td colspan="4" class="kosong">Belum ada riwayat</td></tr>'}</tbody></table></div>`;
-      box.querySelectorAll("[data-cabutsid]").forEach((b) => {
-        b.onclick = async () => {
-          if (!confirm("Cabut ID khusus user ini?")) return;
-          const uid = b.dataset.cabutsid;
-          const ref = doc(db, "wallets", uid);
-          const lama = await getDoc(ref);
-          const data = lama.exists() ? lama.data() : {};
-          const riwayat = Array.isArray(data.sidRiwayat) ? data.sidRiwayat : [];
-          const dipakai = data.sidWorn || "";
-          riwayat.push({ at: Date.now(), wareId: dipakai, value: dipakai, aksi: "cabut", hari: 0, oleh: auth.currentUser?.email || "panel" });
-          const kosong = { sid: {}, sidWorn: deleteField(), sidRiwayat: riwayat.slice(-40), diperbarui: Date.now() };
-          await setDoc(ref, kosong, { merge: true });
-          await setDoc(doc(db, "users", uid), kosong, { merge: true });
-          tulis("pesanIdk", "ID khusus dicabut.", "ok");
-          b.closest("tr").remove();
-        };
-      });
-    } catch (e) { box.innerHTML = '<div class="pesan">' + aman(galat(e)) + "</div>"; }
-  };
-
-  document.querySelectorAll("[data-edit]").forEach((b) => {
-    b.onclick = () => simpanWare(daftar.find((x) => x.id === b.dataset.edit));
-  });
-  document.querySelectorAll("[data-hapus]").forEach((b) => {
-    b.onclick = async () => {
-      if (!confirm("Hapus ID khusus ini?")) return;
-      await deleteDoc(doc(db, "vipConfig", b.dataset.hapus));
-      bukaHalaman("idkhusus");
-    };
-  });
+        const dipakai = data.sidWorn || "";
+        riwayat.push({ at: Date.now(), wareId: dipakai, value: dipakai, aksi: "cabut", hari: 0, oleh: auth.currentUser?.email || "panel" });
+        const kosong = { sid: {}, sidWorn: deleteField(), sidRiwayat: riwayat.slice(-40), diperbarui: Date.now() };
+        await setDoc(ref, kosong, { merge: true });
+        await setDoc(doc(db, "users", uid), kosong, { merge: true });
+        bukaHalaman("idk_riwayat");
+      };
+    });
+  } catch (e) { box.innerHTML = '<div class="pesan">' + aman(galat(e)) + "</div>"; }
 };
 
 /* ================= HALAMAN: banner ================= */

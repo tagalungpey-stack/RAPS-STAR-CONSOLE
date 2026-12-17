@@ -168,7 +168,7 @@ $("keluar").onclick = () => signOut(auth);
 const JUDUL = {
   dashboard: "Dashboard", user: "User", manager: "Manager", admin: "Admin", seller: "Coin Seller",
   frame: "Frame", banner: "Banner", vip: "VIP", game: "Game", coin: "Coin", blokir: "Blokir", diagnosa: "Diagnosa", rilis: "Rilis", vip19: "VIP 1-9", gift: "Gift", tag: "Tag Official",
-  medali: "Medali", badge: "VIP Badge", idcantik: "ID Cantik", cashback: "Cashback"
+  medali: "Medali", badge: "VIP Badge", idunik: "ID Unik", idcantik: "ID Cantik", cashback: "Cashback"
 };
 const HAL = {};
 let halAktif = "dashboard";
@@ -636,6 +636,82 @@ HAL.idcantik = async () => {
       if (!confirm("Hapus item ini?")) return;
       await deleteDoc(doc(db, "vipConfig", b.dataset.hapus));
       bukaHalaman(halAktif);
+    };
+  });
+};
+
+
+/* ================= HALAMAN: ID Unik ================= */
+HAL.idunik = async () => {
+  const snap = await getDocs(collection(db, "vipConfig"));
+  const item = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .filter((x) => (x.slot || "") === "idunik" && x.meta !== true);
+  const kartu = item.map((x) => `
+    <div class="kartu item">
+      <div class="gbr" style="background-image:url('${aman(x.url || "")}');display:flex;align-items:center;justify-content:center;color:#7c8bb3;font-size:12px">${x.kind === "svga" ? "SVGA" : ""}</div>
+      <div class="info"><b>${aman(x.name || x.id)}</b>
+        <span>${angka(x.price)} coin · ${angka(x.days)} hari</span>
+        <span>${aman(x.id)}</span>
+        <div class="aksi"><button class="tbl kecil merah" data-hapus="${aman(x.id)}">Hapus</button></div>
+      </div>
+    </div>`).join("") || '<div class="kosong">Belum ada ID Unik</div>';
+
+  $("isi").innerHTML = `<h1>ID Unik</h1>
+    <div class="baris"><button class="tbl" id="tambahIdUnik">+ New ID Unik</button>
+      <button class="tbl" id="impLevel" style="background:#16a34a">Impor ID Level 4, 6, 7, 9</button></div>
+    <div id="impPesan" class="pesan"></div>
+    <div class="kisi">${kartu}</div>`;
+
+  $("impLevel").onclick = async () => {
+    const dasar = "https://tagalungpey-stack.github.io/RAPS-STAR-APK/aset/";
+    const daftar = [
+      { n: 4, file: "idlvl4.svga", harga: 1000 },
+      { n: 6, file: "idlvl6.svga", harga: 1200 },
+      { n: 7, file: "idlvl7.svga", harga: 1250 },
+      { n: 9, file: "idlvl9.svga", harga: 1500 }
+    ];
+    const info = $("impPesan");
+    info.className = "pesan info"; info.textContent = "Menyimpan…";
+    try {
+      let k = 0;
+      for (const d of daftar) {
+        const id = "panel_idlvl" + d.n;
+        await setDoc(doc(db, "vipConfig", id), {
+          id, slot: "idunik", name: "ID Level " + d.n, url: dasar + d.file, kind: "svga",
+          price: d.harga, days: 30, order: Date.now() + k,
+          store: true, meta: false, hasData: false, updatedAt: Date.now()
+        }, { merge: true });
+        k++;
+      }
+      info.className = "pesan ok";
+      info.textContent = "ID Level 4, 6, 7, 9 tersimpan di kategori ID Unik.";
+      setTimeout(() => bukaHalaman("idunik"), 1200);
+    } catch (e) { info.className = "pesan"; info.textContent = "Gagal: " + galat(e); }
+  };
+
+  $("tambahIdUnik").onclick = () => modal("New ID Unik", `
+    <label>ID item (huruf/angka)</label><input id="iId" placeholder="idunik_5">
+    <label>Nama</label><input id="iNama" placeholder="ID Level 5">
+    <label>Tautan animasi SVGA atau gambar</label><input id="iUrl" placeholder="https://tagalungpey-stack.github.io/RAPS-STAR-APK/aset/idlvl5.svga">
+    <div class="dua"><div><label>Harga coin</label><input id="iHarga" type="number" value="1100"></div>
+    <div><label>Hari</label><input id="iHari" type="number" value="30"></div></div>`,
+    async () => {
+      const id = $("iId").value.trim().replace(/[^a-zA-Z0-9_]/g, "");
+      if (!id) throw new Error("ID item wajib diisi.");
+      const url = $("iUrl").value.trim();
+      await setDoc(doc(db, "vipConfig", id), {
+        id, slot: "idunik", name: $("iNama").value.trim() || id, url,
+        kind: /\.svga$/i.test(url) ? "svga" : "image",
+        price: Number($("iHarga").value || 0), days: Number($("iHari").value || 30),
+        order: Date.now(), store: true, meta: false, hasData: false, updatedAt: Date.now()
+      }, { merge: true });
+    });
+
+  document.querySelectorAll("[data-hapus]").forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm("Hapus item ini?")) return;
+      await deleteDoc(doc(db, "vipConfig", b.dataset.hapus));
+      bukaHalaman("idunik");
     };
   });
 };

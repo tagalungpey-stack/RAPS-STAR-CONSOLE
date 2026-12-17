@@ -535,7 +535,7 @@ HAL.idcantik = async () => {
   const item = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => (x.slot || "") === "uid");
   const kartu = item.map((x) => `
     <div class="kartu item">
-      <div class="gbr" style="background-image:url('${aman(x.url || "")}')"></div>
+      <div class="gbr" style="background-image:url('${aman(x.url || "")}');display:flex;align-items:center;justify-content:center;color:#7c8bb3;font-size:12px">${x.kind === "svga" ? "SVGA" : ""}</div>
       <div class="info"><b>${aman(x.name || x.id)}</b>
         <span>Nomor: ${aman(x.customId || "-")}</span>
         <span>${angka(x.price)} coin · ${angka(x.days)} hari</span>
@@ -544,7 +544,8 @@ HAL.idcantik = async () => {
 
   $("isi").innerHTML = `<h1>ID Cantik</h1>
     <div class="baris"><button class="tbl" id="tambahId">+ New ID Cantik</button>
-      <button class="tbl biru" id="massalId">Tambah banyak nomor</button></div>
+      <button class="tbl biru" id="massalId">Tambah banyak nomor</button>
+      <button class="tbl" id="impLevel" style="background:#16a34a">Impor ID Level 4, 7, 9</button></div>
     <div id="massalPesan" class="pesan"></div>
     <div class="kisi">${kartu}</div>`;
 
@@ -573,6 +574,37 @@ HAL.idcantik = async () => {
       $("massalPesan").className = "pesan ok";
       $("massalPesan").textContent = n + " nomor cantik masuk Store.";
     });
+
+  // Daftarkan ID Level animasi (SVGA) ke Store lewat katalog panel.
+  $("impLevel").onclick = async () => {
+    const dasar = "https://tagalungpey-stack.github.io/RAPS-STAR-APK/aset/";
+    const daftar = [
+      { n: "LV4", file: "idlvl4.svga", harga: 1000 },
+      { n: "LV7", file: "idlvl7.svga", harga: 1250 },
+      { n: "LV9", file: "idlvl9.svga", harga: 1500 }
+    ];
+    $("massalPesan").className = "pesan info";
+    $("massalPesan").textContent = "Menyimpan…";
+    try {
+      let k = 0;
+      for (const d of daftar) {
+        const id = "uid_" + d.n;
+        await setDoc(doc(db, "vipConfig", id), {
+          id, slot: "uid", name: "ID Level " + d.n.slice(2), customId: d.n,
+          url: dasar + d.file, kind: "svga",
+          price: d.harga, days: 30,
+          order: Date.now() + k, store: true, meta: false, hasData: false, updatedAt: Date.now()
+        }, { merge: true });
+        k++;
+      }
+      $("massalPesan").className = "pesan ok";
+      $("massalPesan").textContent = "ID Level 4, 7, 9 masuk Store (kategori Unique ID).";
+      setTimeout(() => bukaHalaman(halAktif), 900);
+    } catch (e) {
+      $("massalPesan").className = "pesan";
+      $("massalPesan").textContent = "Gagal: " + galat(e);
+    }
+  };
 
   $("tambahId").onclick = () => modal("New ID Cantik", `
     <label>ID item</label><input id="iId" placeholder="uid_100000">

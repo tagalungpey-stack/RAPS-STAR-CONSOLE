@@ -830,10 +830,14 @@ HAL.idkhusus = async () => {
         sid[wid] = hari > 0 ? Date.now() + hari * 86400000 : 0;
         const riwayat = Array.isArray(data.sidRiwayat) ? data.sidRiwayat : [];
         riwayat.push({ at: Date.now(), wareId: wid, value: w?.value || "", aksi: "beri", hari, oleh: auth.currentUser?.email || "panel" });
-        await setDoc(ref, {
+        const isi = {
           uid, sid, sidWorn: wid, sidAt: Date.now(),
           sidRiwayat: riwayat.slice(-40), diperbarui: Date.now(),
-        }, { merge: true });
+        };
+        // Ditulis ke dompet DAN ke dokumen user, supaya aplikasi versi lama
+        // maupun baru sama-sama menemukan ID yang sedang dipakai.
+        await setDoc(ref, isi, { merge: true });
+        await setDoc(doc(db, "users", uid), isi, { merge: true });
         tulis("pesanIdk", "ID " + (w?.value || "") + " diberikan dan langsung dipakai.", "ok");
       });
   };
@@ -868,7 +872,9 @@ HAL.idkhusus = async () => {
           const riwayat = Array.isArray(data.sidRiwayat) ? data.sidRiwayat : [];
           const dipakai = data.sidWorn || "";
           riwayat.push({ at: Date.now(), wareId: dipakai, value: dipakai, aksi: "cabut", hari: 0, oleh: auth.currentUser?.email || "panel" });
-          await setDoc(ref, { sid: {}, sidWorn: deleteField(), sidRiwayat: riwayat.slice(-40), diperbarui: Date.now() }, { merge: true });
+          const kosong = { sid: {}, sidWorn: deleteField(), sidRiwayat: riwayat.slice(-40), diperbarui: Date.now() };
+          await setDoc(ref, kosong, { merge: true });
+          await setDoc(doc(db, "users", uid), kosong, { merge: true });
           tulis("pesanIdk", "ID khusus dicabut.", "ok");
           b.closest("tr").remove();
         };

@@ -2,7 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getDatabase as getDatabaseBaru, ref as rRefBaru, get as rGetBaru, set as setBaru, remove as hapusBaru } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup,
-  signInWithRedirect, getRedirectResult, GoogleAuthProvider, signOut,
+  signInWithRedirect, getRedirectResult, GoogleAuthProvider, signInWithCredential, signOut,
   sendPasswordResetEmail
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
@@ -23,6 +23,8 @@ const firebaseConfig = {
 // Akun pemilik panel. Dua-duanya boleh masuk (akun lama dan akun utama).
 const PEMILIK = ["fedli840@gmail.com", "bangexx01@gmail.com"];
 
+window.addEventListener("error", (ev) => { const e = document.getElementById("pesanMasuk"); if (e && !e.textContent) { e.className = "pesan"; e.textContent = "Kesalahan skrip: " + (ev.message || "tidak diketahui"); } });
+window.addEventListener("unhandledrejection", (ev) => { const e = document.getElementById("pesanMasuk"); if (e) { e.className = "pesan"; e.textContent = "Kesalahan: " + (ev.reason?.message || ev.reason || "tidak diketahui"); } });
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
@@ -95,6 +97,7 @@ onAuthStateChanged(auth, async (u) => {
   const boleh = await bolehPanel(u.email || "");
   if (!boleh) {
     await signOut(auth);
+    $("app").style.display = "none"; $("masuk").style.display = "grid";
     tulis("pesanMasuk", "Akun " + u.email + " tidak terdaftar sebagai admin panel.", "");
     return;
   }
@@ -121,34 +124,44 @@ $("masukEmail").onclick = async () => {
   } catch (e) { tulis("pesanMasuk", galat(e), ""); }
 };
 
+const GOOGLE_CLIENT_ID = "109949114150-5spe8v63r5tfl1jhpqt19iddm6d5bcfl.apps.googleusercontent.com";
+
+// Login Google lewat Google Identity Services (tanpa redirect lintas-domain),
+// lalu token ditukar ke Firebase. Andal di Chrome Android.
+function muatGIS() {
+  return new Promise((ok, gagal) => {
+    if (window.google?.accounts?.oauth2) return ok();
+    const sc = document.createElement("script");
+    sc.src = "https://accounts.google.com/gsi/client";
+    sc.async = true;
+    sc.onload = () => ok();
+    sc.onerror = () => gagal(new Error("Skrip Google tidak bisa dimuat. Cek koneksi atau matikan pemblokir iklan."));
+    document.head.appendChild(sc);
+  });
+}
+
 $("masukGoogle").onclick = async () => {
-  const p = new GoogleAuthProvider();
-  p.setCustomParameters({ prompt: "select_account" });
   tulis("pesanMasuk", "Membuka Google…", "info");
   try {
-    // Popup lebih andal di Android: alur redirect gagal kalau cookie pihak
-    // ketiga diblokir browser. Redirect hanya dipakai kalau popup ditolak.
-    await signInWithPopup(auth, p);
-  } catch (e) {
-    if (/popup-closed|popup-blocked|cancelled-popup/.test(e?.code || "")) {
-      tulis("pesanMasuk", "Popup diblokir, membuka halaman Google…", "info");
-      try { await signInWithRedirect(auth, p); } catch (e2) { tulis("pesanMasuk", galat(e2), ""); }
-      return;
-    }
-    tulis("pesanMasuk", galat(e), "");
-  }
+    await muatGIS();
+    const klien = google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: "openid email profile",
+      prompt: "select_account",
+      callback: async (resp) => {
+        try {
+          if (resp.error) { tulis("pesanMasuk", "Google menolak: " + resp.error + (resp.error_description ? " (" + resp.error_description + ")" : ""), ""); return; }
+          tulis("pesanMasuk", "Memverifikasi akun…", "info");
+          const cred = GoogleAuthProvider.credential(null, resp.access_token);
+          await signInWithCredential(auth, cred);
+        } catch (e) { tulis("pesanMasuk", "Gagal masuk: " + galat(e) + (e?.code ? " [" + e.code + "]" : ""), ""); }
+      },
+      error_callback: (er) => tulis("pesanMasuk", "Login Google dibatalkan atau diblokir (" + (er?.type || "tidak diketahui") + "). Izinkan popup lalu coba lagi.", "")
+    });
+    klien.requestAccessToken();
+  } catch (e) { tulis("pesanMasuk", galat(e), ""); }
 };
-getRedirectResult(auth).then((r) => {
-  if (!r || !r.user) {
-    // Kembali dari halaman Google tetapi sesi tidak terbentuk (cookie pihak
-    // ketiga diblokir). Beri tahu supaya pengguna mencoba tombol lagi.
-    if (sessionStorage.getItem("googleJalan")) {
-      sessionStorage.removeItem("googleJalan");
-      tulis("pesanMasuk", "Google belum mengembalikan sesi. Tekan Masuk dengan Google sekali lagi, atau masuk dengan email dan sandi.", "");
-    }
-  }
-}).catch((e) => tulis("pesanMasuk", galat(e), ""));
-document.getElementById("masukGoogle")?.addEventListener("click", () => sessionStorage.setItem("googleJalan", "1"), true);
+getRedirectResult(auth).catch((e) => tulis("pesanMasuk", "Redirect gagal: " + galat(e) + (e?.code ? " [" + e.code + "]" : ""), ""));
 $("keluar").onclick = () => signOut(auth);
 
 /* ================= navigasi ================= */

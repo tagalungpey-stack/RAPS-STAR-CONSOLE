@@ -20,7 +20,8 @@ const firebaseConfig = {
   appId: "1:109949114150:android:83625d507cff44c70c53e7",
   databaseURL: "https://raps-star-default-rtdb.asia-southeast1.firebasedatabase.app"
 };
-const PEMILIK = "fedli840@gmail.com";
+// Akun pemilik panel. Dua-duanya boleh masuk (akun lama dan akun utama).
+const PEMILIK = ["fedli840@gmail.com", "bangexx01@gmail.com"];
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -105,7 +106,8 @@ onAuthStateChanged(auth, async (u) => {
 });
 
 async function bolehPanel(email) {
-  if (email.toLowerCase() === PEMILIK.toLowerCase()) return true;
+  const e = (email || "").toLowerCase();
+  if (PEMILIK.some((x) => x.toLowerCase() === e)) return true;
   try {
     const s = await getDoc(doc(db, "panelAdmins", email.toLowerCase()));
     return s.exists() && s.data().aktif !== false;
@@ -124,14 +126,29 @@ $("masukGoogle").onclick = async () => {
   p.setCustomParameters({ prompt: "select_account" });
   tulis("pesanMasuk", "Membuka Google…", "info");
   try {
-    if (ponsel) { await signInWithRedirect(auth, p); return; }
+    // Popup lebih andal di Android: alur redirect gagal kalau cookie pihak
+    // ketiga diblokir browser. Redirect hanya dipakai kalau popup ditolak.
     await signInWithPopup(auth, p);
   } catch (e) {
-    if (/popup-closed|popup-blocked|cancelled-popup/.test(e?.code || "")) { await signInWithRedirect(auth, p); return; }
+    if (/popup-closed|popup-blocked|cancelled-popup/.test(e?.code || "")) {
+      tulis("pesanMasuk", "Popup diblokir, membuka halaman Google…", "info");
+      try { await signInWithRedirect(auth, p); } catch (e2) { tulis("pesanMasuk", galat(e2), ""); }
+      return;
+    }
     tulis("pesanMasuk", galat(e), "");
   }
 };
-getRedirectResult(auth).catch((e) => tulis("pesanMasuk", galat(e), ""));
+getRedirectResult(auth).then((r) => {
+  if (!r || !r.user) {
+    // Kembali dari halaman Google tetapi sesi tidak terbentuk (cookie pihak
+    // ketiga diblokir). Beri tahu supaya pengguna mencoba tombol lagi.
+    if (sessionStorage.getItem("googleJalan")) {
+      sessionStorage.removeItem("googleJalan");
+      tulis("pesanMasuk", "Google belum mengembalikan sesi. Tekan Masuk dengan Google sekali lagi, atau masuk dengan email dan sandi.", "");
+    }
+  }
+}).catch((e) => tulis("pesanMasuk", galat(e), ""));
+document.getElementById("masukGoogle")?.addEventListener("click", () => sessionStorage.setItem("googleJalan", "1"), true);
 $("keluar").onclick = () => signOut(auth);
 
 /* ================= navigasi ================= */

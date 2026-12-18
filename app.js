@@ -806,7 +806,7 @@ HAL.idkhusus = HAL.idk_daftar = async () => {
       <div class="dua"><input id="wC3" type="color" value="${aman(lama?.c3 || WARNA_ID[2])}"><input id="wC4" type="color" value="${aman(lama?.c4 || WARNA_ID[3])}"></div>
       ${stepper("wRadius", "Radius kapsul", "Kelengkungan sudut kapsul. 0 = kotak, 20 = bulat, 40 = bulat penuh.", Number(lama?.radius ?? 20), 0, 40)}
       ${stepper("wTinggi", "Tinggi kapsul (px)", "Tinggi kolom angka di belakang ID. 22 = pendek (bawaan), 26 = setinggi piringan SVGA.", Number(lama?.tinggi ?? 22), 14, 40)}
-      ${stepper("wAngka", "Ukuran angka (px)", "Besar angka ID di dalam kapsul. Makin besar makin menonjol.", Number(lama?.angka ?? 15), 10, 28)}
+      ${stepper("wAngka", "Ukuran angka (px)", "Besar angka ID di dalam kapsul. Makin besar makin menonjol.", Number(lama?.angka ?? 14), 9, 22)}
       <label>Gaya kilau</label><select id="wKilau">${KILAU_ID.map(([v, t]) => `<option value="${v}" ${lama?.kilau === v ? "selected" : ""}>${t}</option>`).join("")}</select>
       <label>Warna kilau</label><div class="catatan">Warna garis cahaya yang lewat di atas angka. Dipakai kalau efek = Kilau (mengkilap).</div>
       <input id="wKilauW" type="color" value="${aman(lama?.kilauWarna || "#FFFFFF")}">
@@ -825,7 +825,7 @@ HAL.idkhusus = HAL.idk_daftar = async () => {
           price: Number($("wHarga").value || 0), days: Math.max(1, Number($("wHari").value || 30)),
           plateLevel: plate, effect: $("wEfek").value,
           c1: $("wC1").value, c2: $("wC2").value, c3: $("wC3").value, c4: $("wC4").value,
-          radius: Number($("wRadius").value || 20), tinggi: Number($("wTinggi").value || 22), angka: Number($("wAngka").value || 15),
+          radius: Number($("wRadius").value || 20), tinggi: Number($("wTinggi").value || 22), angka: Number($("wAngka").value || 14),
           kilau: $("wKilau").value, kilauWarna: $("wKilauW").value,
           pemilik: $("wPemilik").value.trim(), aktif: $("wAktif").checked, dijual,
           // store=true membuat item muncul di Store aplikasi (kategori ID Khusus).

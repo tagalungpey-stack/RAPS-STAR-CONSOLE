@@ -46,7 +46,7 @@
     background: rgba(0,0,0,.42); border-radius: 999px; padding: 1px 6px;
     font-size: 10px; font-weight: 900; letter-spacing: .4px;
   }
-  .kapsul .angka { font-size: 17px; letter-spacing: .5px; }
+  .kapsul .angka { font-size: 14px; letter-spacing: .4px; }
   .kilau {
     position: absolute; inset: 0; pointer-events: none;
     background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.75) 50%, transparent 65%);
@@ -103,7 +103,7 @@
 
   <div class="kartu kontrol">
     <div class="baris"><span>Angka ID</span></div>
-    <input type="text" id="iAngka" value="100" maxlength="10" inputmode="text">
+    <input type="text" id="iNomor" value="100" maxlength="10" inputmode="text">
 
     <div class="warna">
       <label>Warna 1<input type="color" id="w1" value="#00c2ff"></label>
@@ -115,11 +115,11 @@
     <div class="baris"><span>Lengkung kapsul</span><b id="vRadius">40</b></div>
     <input type="range" id="iRadius" min="0" max="40" value="40">
 
-    <div class="baris"><span>Tinggi kapsul</span><b id="vTinggi">30</b></div>
-    <input type="range" id="iTinggi" min="18" max="46" value="30">
+    <div class="baris"><span>Tinggi kapsul</span><b id="vTinggi">26</b></div>
+    <input type="range" id="iTinggi" min="16" max="38" value="26">
 
-    <div class="baris"><span>Ukuran angka</span><b id="vAngka">17</b></div>
-    <input type="range" id="iAngka" min="10" max="30" value="17">
+    <div class="baris"><span>Ukuran angka</span><b id="vAngka">14</b></div>
+    <input type="range" id="iAngka" min="9" max="22" value="14">
 
     <div class="baris"><span>Efek</span></div>
     <select id="iEfek">
@@ -162,8 +162,8 @@ function gambarKapsul() {
   const angka = Number(el("iAngka").value);
   const radius = Number(el("iRadius").value);
 
-  el("pLabel").style.fontSize = Math.round(angka * 0.62) + "px";
-  el("pAngka").textContent = el("iAngka").value.trim() || "...";
+  el("pLabel").style.fontSize = Math.max(8, Math.round(angka * 0.55)) + "px";
+  el("pAngka").textContent = el("iNomor").value.trim() || "...";
   el("pAngka").style.fontSize = angka + "px";
   el("vRadius").textContent = radius;
   el("vTinggi").textContent = tinggi;
@@ -230,7 +230,7 @@ for (let lv = 1; lv <= 9; lv++) {
   el("pilihPiringan").appendChild(b);
 }
 
-["iAngka", "w1", "w2", "w3", "w4", "iRadius", "iTinggi", "iAngka", "iEfek"].forEach((id) => {
+["iNomor", "w1", "w2", "w3", "w4", "iRadius", "iTinggi", "iAngka", "iEfek"].forEach((id) => {
   el(id).addEventListener("input", gambarKapsul);
   el(id).addEventListener("change", gambarKapsul);
 });

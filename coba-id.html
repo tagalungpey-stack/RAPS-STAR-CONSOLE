@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAPS STAR · Coba ID Khusus</title>
+<script src="https://cdn.jsdelivr.net/npm/svgaplayerweb@2.3.1/build/svga.min.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(120% 90% at 50% 0%, #1b2140 0%, #0b0f1e 60%, #06080f 100%);
+    color: #e8ecff; min-height: 100vh; padding: 18px 14px 40px;
+  }
+  h1 { font-size: 19px; margin: 0 0 4px; }
+  .sub { color: #8f9bc4; font-size: 13px; margin-bottom: 16px; line-height: 1.5; }
+  .kartu {
+    background: linear-gradient(160deg, #1a2140 0%, #121831 100%);
+    border: 1px solid #2a3357; border-radius: 18px; padding: 16px; margin-bottom: 16px;
+  }
+  /* ---------- pratinjau profil ---------- */
+  .profil { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0 4px; }
+  .avatar {
+    width: 92px; height: 92px; border-radius: 50%;
+    background: conic-gradient(from 210deg, #ffd24a, #ff7bd5, #6ea8ff, #7dffce, #ffd24a);
+    padding: 3px; display: grid; place-items: center;
+  }
+  .avatar > div {
+    width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(circle at 50% 30%, #2a3560, #131a33);
+    font-size: 11px; color: #cdd7ff; text-align: center; line-height: 1.2; font-weight: 700; letter-spacing: .3px;
+  }
+  .nama { font-size: 21px; font-weight: 800; }
+  .nama span { background: linear-gradient(90deg, #ff8adf, #b06bff, #7ea9ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .meta { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #a9b4d8; }
+  .lv { background: #6b46ff; color: #fff; font-weight: 800; font-size: 11px; padding: 2px 8px; border-radius: 8px; }
+  /* ---------- baris ID ---------- */
+  .baris-id { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .piringan { width: 34px; height: 34px; flex: 0 0 34px; }
+  .piringan canvas, .piringan svg { width: 100% !important; height: 100% !important; }
+  .kapsul {
+    position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 6px;
+    padding: 0 12px; border-radius: 999px; color: #fff; font-weight: 900;
+  }
+  .kapsul .label {
+    background: rgba(0,0,0,.42); border-radius: 999px; padding: 1px 6px;
+    font-size: 10px; font-weight: 900; letter-spacing: .4px;
+  }
+  .kapsul .angka { font-size: 17px; letter-spacing: .5px; }
+  .kilau {
+    position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.75) 50%, transparent 65%);
+    transform: translateX(-120%);
+  }
+  .kilau.jalan { animation: lewat 2.2s linear infinite; }
+  @keyframes lewat { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
+  .salin { font-size: 15px; opacity: .8; }
+  /* ---------- kontrol ---------- */
+  .kontrol { display: grid; gap: 12px; }
+  .baris { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: #b8c2e6; }
+  .baris b { color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: #7b6bff; }
+  input[type=text], select {
+    width: 100%; background: #0e1428; color: #e8ecff; border: 1px solid #2b3557;
+    border-radius: 10px; padding: 9px 11px; font-size: 14px;
+  }
+  .warna { display: flex; gap: 10px; flex-wrap: wrap; }
+  .warna label { display: grid; gap: 4px; font-size: 11px; color: #9aa6cc; }
+  input[type=color] {
+    width: 46px; height: 34px; border: 1px solid #2b3557; border-radius: 9px; background: #0e1428; padding: 2px;
+  }
+  .pilihan-piringan { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pilihan-piringan button {
+    background: #0e1428; color: #b8c2e6; border: 1px solid #2b3557; border-radius: 9px;
+    padding: 7px 11px; font-size: 12px; font-weight: 700;
+  }
+  .pilihan-piringan button.on { background: #6b46ff; border-color: #8f74ff; color: #fff; }
+  .catatan { font-size: 12px; color: #8f9bc4; line-height: 1.6; margin-top: 10px; }
+  .tbl { width: 100%; margin-top: 4px; background: #17203c; color: #cfd8ff; border: 1px solid #2b3557; border-radius: 11px; padding: 11px; font-size: 13px; font-weight: 700; }
+  .tbl.utama { background: linear-gradient(90deg, #6b46ff, #a05bff); border: 0; color: #fff; }
+</style>
+</head>
+<body>
+  <h1>Coba ID Khusus</h1>
+  <div class="sub">Pratinjau kapsul SID seperti di profil aplikasi. Ubah angka, warna, ukuran, dan piringannya, lalu lihat hasilnya langsung di sini.</div>
+
+  <div class="kartu">
+    <div class="profil">
+      <div class="avatar"><div>OFFICIAL<br>RAPS STAR</div></div>
+      <div class="nama"><span id="pNama">• RAOPS</span></div>
+      <div class="meta"><span class="lv">250</span><span>🇮🇩</span></div>
+      <div class="baris-id">
+        <div class="piringan" id="pPiringan"></div>
+        <div class="kapsul" id="pKapsul">
+          <span class="label" id="pLabel">SID</span>
+          <span class="angka" id="pAngka">100</span>
+          <span class="kilau" id="pKilau"></span>
+        </div>
+        <span class="salin">📋</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="kartu kontrol">
+    <div class="baris"><span>Angka ID</span></div>
+    <input type="text" id="iAngka" value="100" maxlength="10" inputmode="text">
+
+    <div class="warna">
+      <label>Warna 1<input type="color" id="w1" value="#00c2ff"></label>
+      <label>Warna 2<input type="color" id="w2" value="#ff2bd6"></label>
+      <label>Warna 3<input type="color" id="w3" value="#ffd54f"></label>
+      <label>Warna 4<input type="color" id="w4" value="#7dffce"></label>
+    </div>
+
+    <div class="baris"><span>Lengkung kapsul</span><b id="vRadius">40</b></div>
+    <input type="range" id="iRadius" min="0" max="40" value="40">
+
+    <div class="baris"><span>Tinggi kapsul</span><b id="vTinggi">30</b></div>
+    <input type="range" id="iTinggi" min="18" max="46" value="30">
+
+    <div class="baris"><span>Ukuran angka</span><b id="vAngka">17</b></div>
+    <input type="range" id="iAngka" min="10" max="30" value="17">
+
+    <div class="baris"><span>Efek</span></div>
+    <select id="iEfek">
+      <option value="static">static</option>
+      <option value="glow">glow</option>
+      <option value="pulse">pulse</option>
+      <option value="flow_gradient" selected>flow_gradient</option>
+      <option value="wave">wave</option>
+      <option value="shimmer">shimmer</option>
+      <option value="neon">neon</option>
+    </select>
+
+    <div class="baris"><span>Piringan level</span></div>
+    <div class="pilihan-piringan" id="pilihPiringan"></div>
+
+    <button class="tbl" id="btnAcak">Acak warna</button>
+    <button class="tbl utama" id="btnSalin">Salin pengaturan</button>
+    <div class="catatan" id="pesanSalin"></div>
+  </div>
+
+  <div class="catatan">
+    Piringan memakai berkas SVGA yang sama dengan aplikasi, diambil dari folder aset. Kalau piringan tidak muncul, berarti berkasnya belum termuat di jaringan ini, dan kapsulnya tetap bisa dicoba.
+  </div>
+
+<script>
+const ASET = "https://raw.githubusercontent.com/tagalungpey-stack/RAPS-STAR-APK/main/aset/idlvl";
+const el = (id) => document.getElementById(id);
+let levelPiringan = 9;
+let pemutar = null;
+
+function deretWarna() {
+  return [el("w1").value, el("w2").value, el("w3").value, el("w4").value];
+}
+
+function gambarKapsul() {
+  const warna = deretWarna();
+  const kapsul = el("pKapsul");
+  const efek = el("iEfek").value;
+  const tinggi = Number(el("iTinggi").value);
+  const angka = Number(el("iAngka").value);
+  const radius = Number(el("iRadius").value);
+
+  el("pLabel").style.fontSize = Math.round(angka * 0.62) + "px";
+  el("pAngka").textContent = el("iAngka").value.trim() || "...";
+  el("pAngka").style.fontSize = angka + "px";
+  el("vRadius").textContent = radius;
+  el("vTinggi").textContent = tinggi;
+  el("vAngka").textContent = angka;
+
+  kapsul.style.height = tinggi + "px";
+  kapsul.style.borderRadius = radius + "px";
+  kapsul.style.padding = "0 " + Math.round(tinggi * 0.4) + "px";
+  kapsul.style.background = "linear-gradient(90deg," + warna.join(",") + ")";
+  kapsul.style.backgroundSize = "300% 100%";
+  kapsul.style.filter = "none";
+
+  if (efek === "flow_gradient" || efek === "wave") {
+    kapsul.style.animation = "geserWarna 3s linear infinite";
+  } else if (efek === "pulse") {
+    kapsul.style.animation = "denyut 1.6s ease-in-out infinite";
+  } else if (efek === "glow" || efek === "neon") {
+    kapsul.style.animation = "";
+    kapsul.style.filter = "drop-shadow(0 0 7px " + warna[0] + ")";
+  } else {
+    kapsul.style.animation = "";
+  }
+
+  const kilau = el("pKilau");
+  if (efek === "shimmer") kilau.classList.add("jalan");
+  else kilau.classList.remove("jalan");
+}
+
+const gaya = document.createElement("style");
+gaya.textContent = "@keyframes geserWarna { from { background-position: 0% 50%; } to { background-position: 300% 50%; } }"
+  + "@keyframes denyut { 0%,100% { opacity: .84; } 50% { opacity: 1; } }";
+document.head.appendChild(gaya);
+
+function pasangPiringan(lv) {
+  levelPiringan = lv;
+  document.querySelectorAll("#pilihPiringan button").forEach((b) => {
+    b.classList.toggle("on", Number(b.dataset.lv) === lv);
+  });
+  const wadah = el("pPiringan");
+  wadah.innerHTML = "";
+  pemutar = null;
+  if (typeof SVGA === "undefined") {
+    wadah.textContent = "";
+    return;
+  }
+  try {
+    pemutar = new SVGA.Player(wadah);
+    const parser = new SVGA.Parser();
+    parser.load(ASET + lv + ".svga", (video) => {
+      pemutar.setVideoItem(video);
+      pemutar.loops = 0;
+      pemutar.startAnimation();
+    }, () => { wadah.textContent = ""; });
+  } catch (e) {
+    wadah.textContent = "";
+  }
+}
+
+for (let lv = 1; lv <= 9; lv++) {
+  const b = document.createElement("button");
+  b.textContent = "Lv " + lv;
+  b.dataset.lv = lv;
+  b.onclick = () => pasangPiringan(lv);
+  el("pilihPiringan").appendChild(b);
+}
+
+["iAngka", "w1", "w2", "w3", "w4", "iRadius", "iTinggi", "iAngka", "iEfek"].forEach((id) => {
+  el(id).addEventListener("input", gambarKapsul);
+  el(id).addEventListener("change", gambarKapsul);
+});
+
+el("btnAcak").onclick = () => {
+  const acak = () => "#" + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, "0");
+  el("w1").value = acak(); el("w2").value = acak();
+  el("w3").value = acak(); el("w4").value = acak();
+  gambarKapsul();
+};
+
+el("btnSalin").onclick = async () => {
+  const t = "value=" + el("iAngka").value.trim()
+    + " · warna=" + deretWarna().join(" ")
+    + " · radius=" + el("iRadius").value
+    + " · tinggi=" + el("iTinggi").value
+    + " · angka=" + el("iAngka").value
+    + " · efek=" + el("iEfek").value
+    + " · piringan=Lv" + levelPiringan;
+  try {
+    await navigator.clipboard.writeText(t);
+    el("pesanSalin").textContent = "Pengaturan disalin. Tempel ke chat supaya saya samakan di aplikasi.";
+  } catch (e) {
+    el("pesanSalin").textContent = t;
+  }
+};
+
+gambarKapsul();
+pasangPiringan(9);
+</script>
+</body>
+</html>

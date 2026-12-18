@@ -942,6 +942,8 @@ HAL.idk_beri = async () => {
       const isi = { uid, sid, sidWorn: wid, sidAt: Date.now(), sidRiwayat: riwayat.slice(-40), diperbarui: Date.now() };
       await setDoc(ref, isi, { merge: true });
       await setDoc(doc(db, "users", uid), isi, { merge: true });
+      // Profil publik (RTDB): jalur baca cadangan yang tidak bergantung izin dompet.
+      try { await setBaru(rRefBaru(rtdbBaru, "pub/" + uid + "/sidWorn"), wid); } catch (e) { }
       tulis("pesanIdk", "ID " + (w?.value || "") + " diberikan dan langsung dipakai.", "ok");
     } catch (e) { tulis("pesanIdk", "Gagal: " + galat(e)); }
   };
@@ -984,6 +986,7 @@ HAL.idk_riwayat = async () => {
         const kosong = { sid: {}, sidWorn: deleteField(), sidRiwayat: riwayat.slice(-40), diperbarui: Date.now() };
         await setDoc(ref, kosong, { merge: true });
         await setDoc(doc(db, "users", uid), kosong, { merge: true });
+        try { await hapusBaru(rRefBaru(rtdbBaru, "pub/" + uid + "/sidWorn")); } catch (e) { }
         bukaHalaman("idk_riwayat");
       };
     });

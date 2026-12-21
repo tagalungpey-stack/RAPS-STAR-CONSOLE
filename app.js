@@ -1798,3 +1798,318 @@ HAL.roomofficial = async () => {
 };
 
 // pasangGiftAwal
+
+/* =====================================================================
+   PANEL MANAJEMEN: aksi kirim aset, VIP, kick
+   ===================================================================== */
+
+/** Simpan aset VIP dari tautan (SVGA/gambar) ke Firestore dan Realtime Database. */
+async function simpanAsetLink(n, slot, url, kind, judul) {
+  const id = "vip_" + n + "_" + slot;
+  const data = {
+    id, n: Number(n), slot, meta: true,
+    kind: kind || (url.toLowerCase().endsWith(".svga") ? "svga" : "image"),
+    url, hasData: false, chunks: 0, poster: "", updatedAt: Date.now(),
+  };
+  await setDoc(doc(db, "vipConfig", id), data, { merge: true });
+  try { await setBaru(rRefBaru(rtdbBaru, "vipCfg/" + id), data); } catch (e) { }
+  return judul || id;
+}
+
+/** Beri masa VIP ke satu user: tulis ke dompet yang dibaca aplikasi. */
+async function beriVip(uid, tingkat, hari) {
+  const sampai = Date.now() + Number(hari || 30) * 86400000;
+  await setDoc(doc(db, "wallets", uid), {
+    vip: Number(tingkat),
+    vipUntil: sampai,
+    diperbarui: Date.now(),
+  }, { merge: true });
+  return sampai;
+}
+
+/** Beri item (bingkai, lencana, gelar) ke dompet user. */
+async function beriItem(uid, slot, idItem, hari) {
+  const w = await getDoc(doc(db, "wallets", uid));
+  const data = w.exists() ? w.data() : {};
+  const equip = { ...(data.equip || {}) };
+  const inv = { ...(data.inv || {}) };
+  const sampai = Date.now() + Number(hari || 30) * 86400000;
+  if (slot === "badge" || slot === "title" || slot === "idunik") {
+    const ada = String(equip.badge || "").split(",").map((x) => x.trim()).filter(Boolean);
+    if (!ada.includes(idItem)) ada.push(idItem);
+    equip.badge = ada.join(",");
+  } else {
+    equip[slot] = idItem;
+  }
+  inv[idItem] = sampai;
+  await setDoc(doc(db, "wallets", uid), { equip, inv, diperbarui: Date.now() }, { merge: true });
+}
+
+/** Cari id room dari nomor room yang tampil di aplikasi. */
+async function roomDariNomor(nomor) {
+  const t = String(nomor || "").trim();
+  if (!t) throw new Error("Nomor room wajib diisi");
+  const snap = await rGetBaru(rRefBaru(rtdbBaru, "roomsPub"));
+  let ketemu = null;
+  snap.forEach((c) => {
+    const v = c.val() || {};
+    if (String(v.roomNo || "") === t || c.key === t) ketemu = { id: c.key, ...v };
+  });
+  if (!ketemu) throw new Error("Room " + t + " tidak ditemukan");
+  return ketemu;
+}
+
+/** Panel aksi untuk staf: pilih user, lalu jalankan aksi sesuai izinnya. */
+async function panelAksi(judul, izin) {
+  const kotak = document.createElement("div");
+  kotak.className = "kartu";
+  kotak.innerHTML = `
+    <h2 style="margin:0 0 8px;font-size:15px">Aksi ${aman(judul)}</h2>
+    <div class="catatan" style="margin-bottom:8px">Masukkan ID atau UID user, lalu pilih aksi. Izin: ${izin.join(", ")}.</div>
+    <div class="baris" style="display:flex;gap:8px;flex-wrap:wrap">
+      <input id="aksiUid" placeholder="ID atau UID user" style="flex:1;min-width:180px">
+      ${izin.includes("kick") ? '<button class="tbl merah" data-aksi="kick">Kick</button>' : ""}
+      ${izin.includes("frame") ? '<button class="tbl" data-aksi="frame">Kirim Bingkai</button>' : ""}
+      ${izin.includes("badge") ? '<button class="tbl" data-aksi="badge">Kirim ID Badge</button>' : ""}
+      ${izin.includes("vip9") ? '<button class="tbl biru" data-aksi="vip9">Kirim VIP 1-9</button>' : ""}
+      ${izin.includes("vip5") ? '<button class="tbl biru" data-aksi="vip5">Kirim VIP 1-5</button>' : ""}
+    </div>
+    <div class="pesan" id="aksiPesan"></div>`;
+  const isi = $("isi");
+  isi.insertBefore(kotak, isi.firstChild);
+
+  const pesan = (t, j = "") => { const e = $("aksiPesan"); e.className = "pesan " + j; e.textContent = t; };
+  const ambilUid = async () => {
+    const v = $("aksiUid").value.trim();
+    if (!v) throw new Error("Isi ID atau UID user dulu");
+    return await uidDari(v);
+  };
+
+  kotak.querySelectorAll("[data-aksi]").forEach((b) => {
+    b.onclick = async () => {
+      try {
+        const uid = await ambilUid();
+        const jenis = b.dataset.aksi;
+        if (jenis === "kick") {
+          modal("Kick user", `
+            <label>Nomor room</label><input id="kRoom" placeholder="1000102">
+            <label>Lama (jam, 0 = permanen)</label><input id="kJam" type="number" value="24">
+            <div class="catatan">User yang di-kick tidak bisa masuk room itu sampai batas waktunya habis.</div>`,
+            async () => {
+              const room = await roomDariNomor($("kRoom").value);
+              const jam = Number($("kJam").value || 0);
+              const until = jam > 0 ? Date.now() + jam * 3600000 : 0;
+              const nama = await namaUser(uid);
+              await setBaru(rRefBaru(rtdbBaru, "blacklist/" + room.id + "/" + uid), {
+                uid, name: nama, until, at: Date.now(),
+              });
+              pesan("User dikeluarkan dari room " + (room.roomNo || room.id) + ".", "ok");
+            });
+          return;
+        }
+        if (jenis === "frame" || jenis === "badge") {
+          const slot = jenis === "frame" ? "frame" : "badge";
+          const daftar = await daftarAsetSlot(slot);
+          modal(jenis === "frame" ? "Kirim bingkai" : "Kirim ID badge", `
+            <label>Pilih item</label>
+            <select id="iItem">${daftar.map((x) => `<option value="${aman(x.id)}">${aman(x.nama || x.id)}</option>`).join("")}</select>
+            <label>Atau tulis ID item sendiri</label><input id="iId" placeholder="vip_3_frame">
+            <label>Masa aktif (hari)</label><input id="iHari" type="number" value="30">`,
+            async () => {
+              const idItem = ($("iId").value.trim() || $("iItem").value || "").trim();
+              if (!idItem) throw new Error("Pilih atau tulis ID item");
+              await beriItem(uid, slot, idItem, $("iHari").value);
+              pesan((jenis === "frame" ? "Bingkai " : "Badge ") + idItem + " dikirim.", "ok");
+            });
+          return;
+        }
+        if (jenis === "vip9" || jenis === "vip5") {
+          const maks = jenis === "vip9" ? 9 : 5;
+          modal("Kirim VIP", `
+            <label>Tingkat VIP (1-${maks})</label><input id="vTingkat" type="number" min="1" max="${maks}" value="1">
+            <label>Masa aktif (hari)</label><input id="vHari" type="number" value="30">`,
+            async () => {
+              const t = Number($("vTingkat").value || 0);
+              if (!(t >= 1 && t <= maks)) throw new Error("Tingkat VIP harus 1 sampai " + maks);
+              await beriVip(uid, t, $("vHari").value);
+              pesan("VIP " + t + " dikirim.", "ok");
+            });
+        }
+      } catch (e) { pesan(galat(e), "galat"); }
+    };
+  });
+}
+
+/** Daftar aset pada satu slot (dari vipCfg di Realtime Database). */
+async function daftarAsetSlot(slot) {
+  const hasil = [];
+  try {
+    const snap = await rGetBaru(rRefBaru(rtdbBaru, "vipCfg"));
+    snap.forEach((c) => {
+      const v = c.val() || {};
+      if ((v.slot || "") !== slot) return;
+      hasil.push({ id: c.key, nama: "VIP " + (v.n || "?") + " · " + slot });
+    });
+  } catch (e) { }
+  return hasil.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+HAL.manager = async () => {
+  await halamanStaf("manager", "Manager");
+  await panelAksi("Manager", ["kick", "frame", "badge", "vip9"]);
+};
+HAL.superadmin = async () => {
+  await halamanStaf("superadmin", "Super Admin");
+  await panelAksi("Super Admin", ["frame", "vip5"]);
+};
+HAL.bd = () => halamanStaf("bd", "BD");
+HAL.cs = () => halamanStaf("cs", "CS");
+
+/* ================= SEMATKAN ROOM ================= */
+HAL.sematkan = async () => {
+  const snap = await rGetBaru(rRefBaru(rtdbBaru, "roomsPub"));
+  const baris = [];
+  snap.forEach((c) => {
+    const v = c.val() || {};
+    const disemat = v.pinned === true || v.pinned === 1 || v.pinned === "true";
+    baris.push(`<tr>
+      <td>${aman(v.name || "-")}</td>
+      <td><span class="lencana">${aman(v.roomNo || c.key)}</span></td>
+      <td>${aman(v.ownerName || "-")}</td>
+      <td>${disemat ? "📌 disematkan" : "-"}</td>
+      <td><button class="tbl kecil ${disemat ? "merah" : "biru"}" data-room="${aman(c.key)}" data-pin="${disemat ? "0" : "1"}">${disemat ? "Lepas" : "Sematkan"}</button></td>
+    </tr>`);
+  });
+  $("isi").innerHTML = `
+    <h1>Sematkan Room</h1>
+    <div class="catatan" style="margin-bottom:10px">Room yang disematkan tampil paling atas di beranda aplikasi.</div>
+    <div class="kartu tbltabel">
+      <table><thead><tr><th>Nama room</th><th>Nomor</th><th>Pemilik</th><th>Tanda</th><th>Aksi</th></tr></thead>
+      <tbody>${baris.join("") || '<tr><td colspan="5" class="kosong">Belum ada room</td></tr>'}</tbody></table>
+    </div>`;
+  document.querySelectorAll("[data-room]").forEach((b) => {
+    b.onclick = async () => {
+      const id = b.dataset.room;
+      const pin = b.dataset.pin === "1";
+      try {
+        await setBaru(rRefBaru(rtdbBaru, "roomsPub/" + id + "/pinned"), pin ? true : null);
+        await setBaru(rRefBaru(rtdbBaru, "roomsPub/" + id + "/pinnedAt"), pin ? Date.now() : null);
+        await HAL.sematkan();
+      } catch (e) { alert(galat(e)); }
+    };
+  });
+};
+
+/* ================= HARGA TOP UP ================= */
+HAL.topup = async () => {
+  let daftar = [];
+  try {
+    const snap = await rGetBaru(rRefBaru(rtdbBaru, "topupHarga"));
+    snap.forEach((c) => daftar.push({ id: c.key, ...(c.val() || {}) }));
+  } catch (e) { }
+  daftar.sort((a, b) => Number(a.harga || 0) - Number(b.harga || 0));
+  const baris = daftar.map((x) => `<tr>
+      <td>${aman(x.nama || "-")}</td>
+      <td>${angka(x.koin || 0)} coin</td>
+      <td>Rp ${angka(x.harga || 0)}</td>
+      <td>${x.aktif === false ? "nonaktif" : "aktif"}</td>
+      <td>
+        <button class="tbl kecil biru" data-ubah="${aman(x.id)}">Ubah</button>
+        <button class="tbl kecil merah" data-hapus="${aman(x.id)}">Hapus</button>
+      </td>
+    </tr>`).join("");
+
+  const form = (x) => `
+    <label>Nama paket</label><input id="tNama" value="${aman(x?.nama || "")}" placeholder="Contoh: 1.000 coin">
+    <label>Jumlah coin</label><input id="tKoin" type="number" value="${Number(x?.koin || 0)}">
+    <label>Harga (Rp)</label><input id="tHarga" type="number" value="${Number(x?.harga || 0)}">
+    <label><input id="tAktif" type="checkbox" ${x?.aktif === false ? "" : "checked"}> Tampilkan di aplikasi</label>`;
+
+  $("isi").innerHTML = `
+    <h1>Harga Top Up</h1>
+    <div class="catatan" style="margin-bottom:10px">Daftar paket coin yang tampil di halaman top up aplikasi. Perubahan langsung dipakai setelah aplikasi dibuka ulang.</div>
+    <div class="baris"><button class="tbl" id="tambahTopup">+ Tambah paket</button></div>
+    <div class="kartu tbltabel">
+      <table><thead><tr><th>Paket</th><th>Coin</th><th>Harga</th><th>Status</th><th>Aksi</th></tr></thead>
+      <tbody>${baris || '<tr><td colspan="5" class="kosong">Belum ada paket</td></tr>'}</tbody></table>
+    </div>`;
+
+  const simpan = (id) => async () => {
+    const nama = $("tNama").value.trim();
+    const koin = Number($("tKoin").value || 0);
+    const harga = Number($("tHarga").value || 0);
+    if (!nama || koin <= 0) throw new Error("Nama paket dan jumlah coin wajib diisi");
+    const kunci = id || ("t" + Date.now());
+    const data = { id: kunci, nama, koin, harga, aktif: $("tAktif").checked, diperbarui: Date.now() };
+    await setBaru(rRefBaru(rtdbBaru, "topupHarga/" + kunci), data);
+    try { await setDoc(doc(db, "config", "topup"), { paket: data, id: kunci }, { merge: true }); } catch (e) { }
+  };
+
+  $("tambahTopup").onclick = () => modal("Paket top up baru", form(null), async () => { await simpan(null)(); await HAL.topup(); });
+  document.querySelectorAll("[data-ubah]").forEach((b) => {
+    const x = daftar.find((d) => d.id === b.dataset.ubah);
+    b.onclick = () => modal("Ubah paket", form(x), async () => { await simpan(x.id)(); await HAL.topup(); });
+  });
+  document.querySelectorAll("[data-hapus]").forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm("Hapus paket ini?")) return;
+      await hapusBaru(rRefBaru(rtdbBaru, "topupHarga/" + b.dataset.hapus));
+      await HAL.topup();
+    };
+  });
+};
+
+/* =====================================================================
+   TAMBAH ASET DARI TAUTAN (SVGA atau gambar)
+   ===================================================================== */
+
+/** Kartu kecil untuk menambah aset lewat tautan, dipasang di atas halaman aset. */
+function kartuTautan(judul, slotBawaan, pakaiNomor) {
+  const kartu = document.createElement("div");
+  kartu.className = "kartu";
+  kartu.innerHTML = `
+    <h2 style="margin:0 0 8px;font-size:15px">${aman(judul)} dari tautan</h2>
+    <div class="catatan" style="margin-bottom:8px">Tempel tautan berkas .svga atau gambar (https://…). Bisa dari GitHub Pages, jsDelivr, atau hosting lain.</div>
+    <div class="baris" style="display:flex;gap:8px;flex-wrap:wrap">
+      ${pakaiNomor ? '<input id="tautN" type="number" min="1" max="9" placeholder="VIP 1-9" style="width:110px">' : ""}
+      <input id="tautSlot" value="${aman(slotBawaan)}" placeholder="slot (vip, frame, entry, banner, bubble, title)" style="width:180px">
+      <input id="tautUrl" placeholder="https://…/berkas.svga" style="flex:1;min-width:220px">
+      <button class="tbl biru" id="tautSimpan">Simpan</button>
+    </div>
+    <div class="pesan" id="tautPesan"></div>`;
+  const isi = $("isi");
+  isi.insertBefore(kartu, isi.firstChild);
+  kartu.querySelector("#tautSimpan").onclick = async () => {
+    const pesan = kartu.querySelector("#tautPesan");
+    try {
+      const url = kartu.querySelector("#tautUrl").value.trim();
+      if (!/^https?:\/\//i.test(url)) throw new Error("Tautan harus dimulai dengan https://");
+      const slot = (kartu.querySelector("#tautSlot").value || slotBawaan).trim();
+      const n = pakaiNomor ? Number(kartu.querySelector("#tautN").value || 0) : 0;
+      if (pakaiNomor && !(n >= 1 && n <= 9)) throw new Error("Isi nomor VIP 1 sampai 9");
+      const kind = url.toLowerCase().endsWith(".svga") ? "svga" : "image";
+      await simpanAsetLink(n, slot, url, kind);
+      pesan.className = "pesan ok";
+      pesan.textContent = "Tersimpan: VIP " + (pakaiNomor ? n : "-") + " · " + slot + " (" + kind + ")";
+    } catch (e) {
+      pesan.className = "pesan galat";
+      pesan.textContent = galat(e);
+    }
+  };
+}
+
+// Bungkus halaman aset supaya ada kolom tautan di atasnya.
+const _vip19 = HAL.vip19;
+HAL.vip19 = async () => { await _vip19(); kartuTautan("Aset VIP", "vip", true); };
+
+const _frame = HAL.frame;
+HAL.frame = async () => { await _frame(); kartuTautan("Bingkai", "frame", false); };
+
+const _gift = HAL.gift;
+HAL.gift = async () => { await _gift(); kartuTautan("Give (gambar/animasi)", "gift", false); };
+
+const _banner = HAL.banner;
+HAL.banner = async () => { await _banner(); kartuTautan("Banner", "banner", false); };
+
+const _tag = HAL.tag;
+HAL.tag = async () => { await _tag(); kartuTautan("Tag official", "title", false); };

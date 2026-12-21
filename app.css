@@ -183,3 +183,11 @@ td .tbl.kecil + .tbl.kecil{margin-left:6px}
   font-size:11px; letter-spacing:.4px; color:#8ea3ad; background:rgba(61,220,151,.08);
   border:1px solid rgba(61,220,151,.18)
 }
+
+/* ---------- tab halaman ID Khusus ---------- */
+.tabBar{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;margin-bottom:4px}
+.tab{white-space:nowrap;background:#131a21;border:1px solid var(--garis);color:#c3d0da;
+  border-radius:999px;padding:9px 15px;font-size:13px;font-weight:600;transition:all .14s}
+.tab:hover{border-color:var(--garis2);color:#fff}
+.tab.aktif{background:linear-gradient(180deg,#4ee79b,#2fbf7a);border-color:transparent;color:#08110c}
+#idkWadah > h1{display:none}

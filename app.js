@@ -171,7 +171,7 @@ const JUDUL = {
   frame: "Frame", banner: "Banner", vip: "VIP", game: "Game", coin: "Coin", blokir: "Blokir", diagnosa: "Diagnosa", rilis: "Rilis", vip19: "VIP 1-9", gift: "Gift", tag: "Tag Official",
   medali: "Medali", badge: "VIP Badge", idunik: "ID Unik", idcantik: "ID Cantik", cashback: "Cashback",
   idkhusus: "ID Khusus", idk_daftar: "ID Khusus · Daftar ID", idk_kategori: "ID Khusus · Kategori", idk_piringan: "ID Khusus · Piringan per Level", idk_beri: "ID Khusus · Beri ID", idk_riwayat: "ID Khusus · Riwayat",
-  tambahid: "Tambah ID", superadmin: "Super Admin", bd: "BD", cs: "CS",
+  tambahid: "Tambah ID", idk: "ID Khusus", superadmin: "Super Admin", bd: "BD", cs: "CS",
   sematkan: "Sematkan Room", topup: "Harga Top Up"
 };
 const HAL = {};
@@ -766,7 +766,7 @@ function pratinjauKapsul(x) {
 }
 
 /* ---- 1. Daftar ID ---- */
-HAL.idkhusus = HAL.idk_daftar = async () => {
+HAL._idk_daftar = async () => {
   const { daftar, kategori } = await muatIdk();
   const kartu = daftar.map((x) => `
     <div class="kartu item">
@@ -857,7 +857,7 @@ HAL.idkhusus = HAL.idk_daftar = async () => {
 };
 
 /* ---- 2. Kategori ---- */
-HAL.idk_kategori = async () => {
+HAL._idk_kategori = async () => {
   const { kategori } = await muatIdk();
   const simpanKat = async (list) => {
     await setDoc(doc(db, "settings", "sidCategories"), { list, updatedAt: Date.now() }, { merge: true });
@@ -889,7 +889,7 @@ HAL.idk_kategori = async () => {
 };
 
 /* ---- 3. Piringan per Level ---- */
-HAL.idk_piringan = async () => {
+HAL._idk_piringan = async () => {
   const { piringan } = await muatIdk();
   const baris = Array.from({ length: 9 }, (_, i) => i + 1).map((lv) => `
     <div class="kartu"><div class="baris" style="align-items:center">
@@ -915,7 +915,7 @@ HAL.idk_piringan = async () => {
 };
 
 /* ---- 4. Beri ID ---- */
-HAL.idk_beri = async () => {
+HAL._idk_beri = async () => {
   const { daftar } = await muatIdk();
   $("isi").innerHTML = `<h1>ID Khusus · Beri ID</h1>${subNav("idk_beri")}
     <div class="kartu">
@@ -952,7 +952,7 @@ HAL.idk_beri = async () => {
 };
 
 /* ---- 5. Riwayat ---- */
-HAL.idk_riwayat = async () => {
+HAL._idk_riwayat = async () => {
   $("isi").innerHTML = `<h1>ID Khusus · Riwayat</h1>${subNav("idk_riwayat")}<div id="isiRiwayat"><div class="catatan">Memuat riwayat…</div></div>`;
   pasangSub();
   const box = $("isiRiwayat");
@@ -2333,3 +2333,55 @@ HAL.topup = async () => {
     await HAL.topup();
   };
 };
+
+/* =====================================================================
+   ID KHUSUS: satu halaman bertab, isinya hanya untuk ID akun
+   ===================================================================== */
+const TAB_IDK = [
+  ["idk_daftar", "Daftar ID"],
+  ["idk_kategori", "Kategori"],
+  ["idk_piringan", "Piringan"],
+  ["idk_beri", "Beri ke Akun"],
+  ["idk_riwayat", "Riwayat"],
+];
+
+HAL.idk = async (tab = "idk_daftar") => {
+  $("isi").innerHTML = `
+    <h1>ID Khusus</h1>
+    <div class="catatan" style="margin-bottom:12px">Semua urusan ID khusus akun di satu tempat: daftar ID yang dijual, kategori, piringan per level, pemberian ID ke akun, dan riwayat pemberian.</div>
+    <div class="tabBar" id="tabIdk">
+      ${TAB_IDK.map(([k, t]) => `<button class="tab" data-tab="${k}">${t}</button>`).join("")}
+    </div>
+    <div id="idkWadah"></div>`;
+
+  const buka = async (nama) => {
+    document.querySelectorAll("#tabIdk [data-tab]").forEach((b) => {
+      b.classList.toggle("aktif", b.dataset.tab === nama);
+    });
+    const wadah = $("idkWadah");
+    const luar = $("isi");
+    if (!wadah || !luar) return;
+    wadah.innerHTML = '<div class="kosong">Memuat…</div>';
+    // Halaman lama menulis ke #isi. Id ditukar sebentar supaya isinya
+    // masuk ke dalam tab, bukan menimpa seluruh halaman.
+    luar.id = "isiLuar";
+    wadah.id = "isi";
+    try {
+      await HAL["_" + nama]();
+    } catch (e) {
+      wadah.innerHTML = '<div class="kosong">' + aman(galat(e)) + "</div>";
+    } finally {
+      wadah.id = "idkWadah";
+      luar.id = "isi";
+    }
+  };
+
+  document.querySelectorAll("#tabIdk [data-tab]").forEach((b) => {
+    b.onclick = () => buka(b.dataset.tab);
+  });
+  await buka(tab);
+};
+
+// Nama lama tetap hidup supaya tombol di dalam halaman tidak patah.
+TAB_IDK.forEach(([k]) => { HAL[k] = () => HAL.idk(k); });
+HAL.idkhusus = () => HAL.idk("idk_daftar");

@@ -171,7 +171,7 @@ const JUDUL = {
   frame: "Frame", banner: "Banner", vip: "VIP", game: "Game", coin: "Coin", blokir: "Blokir", diagnosa: "Diagnosa", rilis: "Rilis", vip19: "VIP 1-9", gift: "Gift", tag: "Tag Official",
   medali: "Medali", badge: "VIP Badge", idunik: "ID Unik", idcantik: "ID Cantik", cashback: "Cashback",
   idkhusus: "ID Khusus", idk_daftar: "ID Khusus · Daftar ID", idk_kategori: "ID Khusus · Kategori", idk_piringan: "ID Khusus · Piringan per Level", idk_beri: "ID Khusus · Beri ID", idk_riwayat: "ID Khusus · Riwayat",
-  tambahid: "Tambah ID Akun", idk: "ID Khusus", superadmin: "Super Admin", bd: "BD", cs: "CS",
+  tambahid: "Tambah ID Akun", idk: "ID Khusus", kunci: "Kunci GitHub", superadmin: "Super Admin", bd: "BD", cs: "CS",
   sematkan: "Sematkan Room", topup: "Harga Top Up"
 };
 /* Grup menu, dipakai untuk breadcrumb di header. */
@@ -182,7 +182,7 @@ const GRUP_HAL = {
   idk: "Aset", idk_daftar: "Aset", idk_kategori: "Aset", idk_piringan: "Aset", idk_beri: "Aset", idk_riwayat: "Aset",
   manager: "Manajemen", superadmin: "Manajemen", admin: "Manajemen", bd: "Manajemen", cs: "Manajemen", seller: "Manajemen",
   banner: "Konten", game: "Konten", roomofficial: "Konten", sematkan: "Konten",
-  coin: "Sistem", topup: "Sistem", blokir: "Sistem", cashback: "Sistem", diagnosa: "Sistem", rilis: "Sistem",
+  coin: "Sistem", topup: "Sistem", blokir: "Sistem", cashback: "Sistem", diagnosa: "Sistem", rilis: "Sistem", kunci: "Sistem",
 };
 const HAL = {};
 let halAktif = "dashboard";
@@ -1072,11 +1072,50 @@ function blobKeBase64(b) {
 }
 
 /** Unggah gambar banner ke repo aset gratis, kembalikan URL publiknya. */
+
+/* ---------------------------------------------------------------------
+   Unggah aset langsung ke GitHub dari browser.
+   Dipakai kalau fungsi Base44 menolak (HTTP 402 = batas kredit integrasi).
+   Kunci GitHub hanya disimpan di peramban pemilik (localStorage).
+   --------------------------------------------------------------------- */
+const GH_REPO_BAWAAN = "tagalungpey-stack/RAPS-STAR-ASET";
+function ghKunci() { try { return localStorage.getItem("ghKunci") || ""; } catch (e) { return ""; } }
+function ghRepo() { try { return localStorage.getItem("ghRepo") || GH_REPO_BAWAAN; } catch (e) { return GH_REPO_BAWAAN; } }
+
+async function unggahKeGitHub(blob, folder, nama, lapor) {
+  const kunci = ghKunci();
+  if (!kunci) throw new Error("Kunci GitHub belum diisi. Buka menu Kunci GitHub.");
+  const repo = ghRepo();
+  const jalur = `aset/${folder}/${Date.now()}-${nama}`;
+  if (lapor) lapor("Mengunggah ke GitHub…");
+  const data = await blobKeBase64(blob);
+  const r = await fetch(`https://api.github.com/repos/${repo}/contents/${jalur}`, {
+    method: "PUT",
+    headers: {
+      "Authorization": `Bearer ${kunci}`,
+      "Accept": "application/vnd.github+json",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ message: `aset: ${nama}`, content: data, branch: "main" }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.message || ("GitHub menolak HTTP " + r.status));
+  return `https://raw.githubusercontent.com/${repo}/main/${jalur}`;
+}
+
+/** Unggah lewat GitHub kalau kuncinya ada, kalau tidak lewat fungsi Base44. */
+async function unggahAsetAman(blob, folder, nama, lapor) {
+  if (ghKunci()) return unggahKeGitHub(blob, folder, nama, lapor);
+  return null;
+}
+
 async function unggahBanner(berkas, lapor) {
   if (!auth.currentUser) throw new Error("Sesi login tidak ada, muat ulang panel lalu masuk lagi");
   lapor("Memotong gambar ke rasio 1:3…");
   const blob = await potongRasio(berkas);
   if (blob.size > 8 * 1024 * 1024) throw new Error("Gambar terlalu besar setelah dipotong");
+  const lewatGitHub = await unggahAsetAman(blob, "banner", "banner.jpg", lapor);
+  if (lewatGitHub) return lewatGitHub;
   lapor("Mengunggah…");
   const idToken = await auth.currentUser.getIdToken();
   const data = await blobKeBase64(blob);
@@ -1087,6 +1126,7 @@ async function unggahBanner(berkas, lapor) {
     body: JSON.stringify({ idToken, folder: "banner", nama, contentType: "image/jpeg", data })
   });
   const j = await r.json().catch(() => null);
+  if (r.status === 402) throw new Error("Fungsi unggah Base44 kena batas kredit bulan ini. Isi Kunci GitHub di menu Sistem supaya unggah jalan tanpa fungsi itu.");
   if (!j || !j.ok) throw new Error((j && j.e) || ("HTTP " + r.status));
   return j.url;
 }
@@ -1097,6 +1137,8 @@ async function unggahAset(berkas, folder, rasio, lebarMaks, lapor) {
   if (lapor) lapor("Menyiapkan gambar…");
   const blob = await potongRasio(berkas, rasio, lebarMaks);
   if (blob.size > 8 * 1024 * 1024) throw new Error("Gambar terlalu besar setelah dipotong");
+  const lewatGitHub = await unggahAsetAman(blob, folder, folder + ".jpg", lapor);
+  if (lewatGitHub) return lewatGitHub;
   if (lapor) lapor("Mengunggah…");
   const idToken = await auth.currentUser.getIdToken();
   const data = await blobKeBase64(blob);
@@ -1107,6 +1149,7 @@ async function unggahAset(berkas, folder, rasio, lebarMaks, lapor) {
     body: JSON.stringify({ idToken, folder, nama, contentType: "image/jpeg", data })
   });
   const j = await r.json().catch(() => null);
+  if (r.status === 402) throw new Error("Fungsi unggah Base44 kena batas kredit bulan ini. Isi Kunci GitHub di menu Sistem supaya unggah jalan tanpa fungsi itu.");
   if (!j || !j.ok) throw new Error((j && j.e) || ("HTTP " + r.status));
   return j.url;
 }
@@ -2543,4 +2586,67 @@ HAL.tambahid = async () => {
       catch (e) { alert(galat(e)); }
     };
   });
+};
+
+/* =====================================================================
+   KUNCI GITHUB — unggah aset tanpa fungsi Base44
+   ===================================================================== */
+HAL.kunci = async () => {
+  const kunci = ghKunci();
+  const repo = ghRepo();
+  $("isi").innerHTML = `<h1>Kunci GitHub</h1>
+    <div class="catatan" style="margin-bottom:14px">Dipakai untuk mengunggah gambar (banner, VIP, gift, frame, medali) langsung ke repo aset. Kunci disimpan hanya di peramban ini, tidak dikirim ke mana pun selain GitHub.</div>
+    <div class="kisi">
+      <div class="kartu">
+        <h2 style="margin:0 0 10px;font-size:15px">Simpan kunci</h2>
+        <label>Repo aset</label>
+        <input id="ghRepoIsi" value="${aman(repo)}" placeholder="tagalungpey-stack/RAPS-STAR-ASET">
+        <label>Kunci akses GitHub (token)</label>
+        <input id="ghKunciIsi" type="password" value="${aman(kunci)}" placeholder="github_pat_… atau ghp_…">
+        <div class="baris" style="margin-top:12px">
+          <button class="tbl" id="simpanKunci">Simpan</button>
+          <button class="tbl abu" id="ujiKunci">Uji kunci</button>
+          <button class="tbl merah" id="hapusKunci">Hapus kunci</button>
+        </div>
+        <div class="pesan" id="pesanKunci"></div>
+      </div>
+      <div class="kartu">
+        <h2 style="margin:0 0 10px;font-size:15px">Cara membuat kunci</h2>
+        <div class="catatan" style="line-height:1.7">
+          1. Buka github.com/settings/tokens lalu buat token baru (fine-grained).<br>
+          2. Beri akses hanya ke repo RAPS-STAR-ASET, izin Contents: Read and write.<br>
+          3. Tempel tokennya di kolom kiri, tekan Simpan, lalu Uji kunci.<br>
+          4. Tanpa kunci ini, unggah lewat fungsi Base44 akan gagal saat batas kredit bulanan habis.
+        </div>
+      </div>
+    </div>`;
+
+  const isiPesan = (t, j) => tulis("pesanKunci", t, j);
+  $("simpanKunci").onclick = () => {
+    const r = $("ghRepoIsi").value.trim() || GH_REPO_BAWAAN;
+    const k = $("ghKunciIsi").value.trim();
+    try {
+      localStorage.setItem("ghRepo", r);
+      if (k) localStorage.setItem("ghKunci", k);
+      isiPesan("Kunci tersimpan di peramban ini.", "ok");
+    } catch (e) { isiPesan("Gagal menyimpan: " + galat(e), "galat"); }
+  };
+  $("hapusKunci").onclick = () => {
+    try { localStorage.removeItem("ghKunci"); $("ghKunciIsi").value = ""; isiPesan("Kunci dihapus.", "ok"); }
+    catch (e) { isiPesan("Gagal: " + galat(e), "galat"); }
+  };
+  $("ujiKunci").onclick = async () => {
+    const k = $("ghKunciIsi").value.trim() || ghKunci();
+    const r = $("ghRepoIsi").value.trim() || GH_REPO_BAWAAN;
+    if (!k) return isiPesan("Isi kunci dulu.", "galat");
+    isiPesan("Menguji…", "info");
+    try {
+      const res = await fetch(`https://api.github.com/repos/${r}`, {
+        headers: { "Authorization": `Bearer ${k}`, "Accept": "application/vnd.github+json" },
+      });
+      if (!res.ok) throw new Error("GitHub menjawab HTTP " + res.status);
+      const j = await res.json();
+      isiPesan("Kunci bisa dipakai untuk repo " + j.full_name + ".", "ok");
+    } catch (e) { isiPesan("Kunci gagal: " + galat(e), "galat"); }
+  };
 };

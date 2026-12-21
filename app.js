@@ -174,12 +174,42 @@ const JUDUL = {
   tambahid: "Tambah ID", idk: "ID Khusus", superadmin: "Super Admin", bd: "BD", cs: "CS",
   sematkan: "Sematkan Room", topup: "Harga Top Up"
 };
+/* Grup menu, dipakai untuk breadcrumb di header. */
+const GRUP_HAL = {
+  dashboard: "Utama", user: "Utama",
+  tambahid: "Aset", vip19: "Aset", vip: "Aset", frame: "Aset", gift: "Aset", tag: "Aset",
+  medali: "Aset", badge: "Aset", idunik: "Aset", idcantik: "Aset",
+  idk: "Aset", idk_daftar: "Aset", idk_kategori: "Aset", idk_piringan: "Aset", idk_beri: "Aset", idk_riwayat: "Aset",
+  manager: "Manajemen", superadmin: "Manajemen", admin: "Manajemen", bd: "Manajemen", cs: "Manajemen", seller: "Manajemen",
+  banner: "Konten", game: "Konten", roomofficial: "Konten", sematkan: "Konten",
+  coin: "Sistem", topup: "Sistem", blokir: "Sistem", cashback: "Sistem", diagnosa: "Sistem", rilis: "Sistem",
+};
 const HAL = {};
 let halAktif = "dashboard";
 
 document.querySelectorAll(".menu[data-hal]").forEach((b) => {
   b.onclick = () => bukaHalaman(b.dataset.hal);
 });
+/* Pencarian menu: sembunyikan yang tidak cocok, sembunyikan judul grup kosong. */
+const cariMenu = $("cariMenu");
+if (cariMenu) {
+  cariMenu.oninput = () => {
+    const q = cariMenu.value.trim().toLowerCase();
+    document.querySelectorAll("#sisi .menu[data-hal]").forEach((b) => {
+      b.style.display = !q || b.textContent.toLowerCase().includes(q) ? "" : "none";
+    });
+    document.querySelectorAll("#sisi .grup").forEach((g) => {
+      let ada = false;
+      let n = g.nextElementSibling;
+      while (n && !n.classList.contains("grup")) {
+        if (n.classList.contains("menu") && n.style.display !== "none") { ada = true; break; }
+        n = n.nextElementSibling;
+      }
+      g.style.display = ada ? "" : "none";
+    });
+  };
+}
+
 $("hamb").onclick = () => { $("sisi").classList.add("buka"); $("tirai").classList.add("buka"); };
 $("tirai").onclick = () => { $("sisi").classList.remove("buka"); $("tirai").classList.remove("buka"); };
 
@@ -187,6 +217,8 @@ async function bukaHalaman(nama) {
   halAktif = nama;
   document.querySelectorAll(".menu[data-hal]").forEach((b) => b.classList.toggle("aktif", b.dataset.hal === nama));
   $("jejakHal").textContent = JUDUL[nama] || nama;
+  const jg = $("jejakGrup");
+  if (jg) jg.textContent = GRUP_HAL[nama] || "Menu";
   $("sisi").classList.remove("buka");
   $("tirai").classList.remove("buka");
   $("isi").innerHTML = '<div class="kosong">Memuat…</div>';

@@ -7,7 +7,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>RAPS STAR · Console</title>
-<link rel="stylesheet" href="app.css?v=6">
+<link rel="stylesheet" href="app.css?v=7">
 </head>
 <body>
 
@@ -36,6 +36,8 @@
       <div class="logo">RAPS STAR</div>
       <div class="sub" id="emailPanel">–</div>
     </div>
+
+    <div class="cariWrap"><input id="cariMenu" type="search" placeholder="Cari menu…" autocomplete="off"></div>
 
     <div class="grup">Utama</div>
     <button class="menu aktif" data-hal="dashboard"><span class="ik">▦</span>Dashboard</button>
@@ -76,13 +78,13 @@
 
     <div class="grup">Akun</div>
     <button class="menu" id="keluar"><span class="ik">⎋</span>Keluar</button>
-    <div class="capVersi">Console baru · v5</div>
+    <div class="capVersi">Console baru · v6</div>
   </aside>
 
   <main id="utama">
     <div class="bar">
       <button class="hamb" id="hamb">☰</button>
-      <span class="chip" id="jejakHal">Dashboard</span>
+      <span class="jejakGrup" id="jejakGrup">Utama</span><span class="chip" id="jejakHal">Dashboard</span>
       <div class="jejak">masuk sebagai <b id="jejakEmail">–</b></div>
     </div>
     <div id="isi"></div>
@@ -102,6 +104,6 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=17"></script>
+<script type="module" src="app.js?v=18"></script>
 </body>
 </html>

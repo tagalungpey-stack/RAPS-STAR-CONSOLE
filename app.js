@@ -2646,7 +2646,28 @@ HAL.kunci = async () => {
       });
       if (!res.ok) throw new Error("GitHub menjawab HTTP " + res.status);
       const j = await res.json();
-      isiPesan("Kunci bisa dipakai untuk repo " + j.full_name + ".", "ok");
+      // Uji izin tulis: buat berkas kecil lalu hapus lagi.
+      isiPesan("Kunci bisa dibaca. Menguji izin tulis…", "info");
+      const jalur = `aset/uji/uji-${Date.now()}.txt`;
+      const isi = btoa("uji tulis dari panel");
+      const tulisRes = await fetch(`https://api.github.com/repos/${r}/contents/${jalur}`, {
+        method: "PUT",
+        headers: { "Authorization": `Bearer ${k}`, "Accept": "application/vnd.github+json", "Content-Type": "application/json" },
+        body: JSON.stringify({ message: "uji tulis panel", content: isi, branch: "main" }),
+      });
+      const tulisJson = await tulisRes.json().catch(() => ({}));
+      if (!tulisRes.ok) {
+        throw new Error("bisa dibaca tetapi tidak bisa menulis. Set izin Contents ke Read and write. (" + (tulisJson.message || "HTTP " + tulisRes.status) + ")");
+      }
+      const sha = tulisJson?.content?.sha;
+      if (sha) {
+        await fetch(`https://api.github.com/repos/${r}/contents/${jalur}`, {
+          method: "DELETE",
+          headers: { "Authorization": `Bearer ${k}`, "Accept": "application/vnd.github+json", "Content-Type": "application/json" },
+          body: JSON.stringify({ message: "bersihkan uji panel", sha, branch: "main" }),
+        });
+      }
+      isiPesan("Kunci siap dipakai: " + j.full_name + " bisa dibaca dan ditulis.", "ok");
     } catch (e) { isiPesan("Kunci gagal: " + galat(e), "galat"); }
   };
 };

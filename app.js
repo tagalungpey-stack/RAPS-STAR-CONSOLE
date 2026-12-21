@@ -171,7 +171,7 @@ const JUDUL = {
   frame: "Frame", banner: "Banner", vip: "VIP", game: "Game", coin: "Coin", blokir: "Blokir", diagnosa: "Diagnosa", rilis: "Rilis", vip19: "VIP 1-9", gift: "Gift", tag: "Tag Official",
   medali: "Medali", badge: "VIP Badge", idunik: "ID Unik", idcantik: "ID Cantik", cashback: "Cashback",
   idkhusus: "ID Khusus", idk_daftar: "ID Khusus · Daftar ID", idk_kategori: "ID Khusus · Kategori", idk_piringan: "ID Khusus · Piringan per Level", idk_beri: "ID Khusus · Beri ID", idk_riwayat: "ID Khusus · Riwayat",
-  tambahid: "Tambah ID", idk: "ID Khusus", superadmin: "Super Admin", bd: "BD", cs: "CS",
+  tambahid: "Tambah ID Akun", idk: "ID Khusus", superadmin: "Super Admin", bd: "BD", cs: "CS",
   sematkan: "Sematkan Room", topup: "Harga Top Up"
 };
 /* Grup menu, dipakai untuk breadcrumb di header. */
@@ -2417,3 +2417,130 @@ HAL.idk = async (tab = "idk_daftar") => {
 // Nama lama tetap hidup supaya tombol di dalam halaman tidak patah.
 TAB_IDK.forEach(([k]) => { HAL[k] = () => HAL.idk(k); });
 HAL.idkhusus = () => HAL.idk("idk_daftar");
+
+/* =====================================================================
+   TAMBAH ID AKUN — versi angka
+   Menambahkan ID berupa angka (mis. 1234) beserta piringan level 1-9.
+   Bisa satu per satu atau beberapa angka sekaligus.
+   ===================================================================== */
+const WARNA_LEVEL = ["#873CFF", "#3D7BFF", "#00B8D9", "#16A34A", "#84CC16", "#EAB308", "#F97316", "#EF4444", "#EC4899"];
+
+HAL.tambahid = async () => {
+  const snap = await getDocs(collection(db, "vipConfig"));
+  const semua = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => (x.slot || "") === "idkhusus");
+  let kategori = [];
+  try {
+    const k = await getDoc(doc(db, "settings", "sidCategories"));
+    kategori = k.exists() ? (k.data().list || []) : [];
+  } catch (e) { }
+  const namaKat = (kategori.length ? kategori : [{ nama: "Umum" }]).map((x) => x.nama || x);
+
+  const opsiLevel = Array.from({ length: 9 }, (_, i) => i + 1)
+    .map((lv) => `<option value="${lv}"${lv === 1 ? " selected" : ""}>Level ${lv} · piringan ID_lv_${lv}</option>`).join("");
+
+  $("isi").innerHTML = `
+    <h1>Tambah ID Akun</h1>
+    <div class="catatan" style="margin-bottom:14px">ID berupa angka untuk akun, tampil di dalam room dan profil dengan piringan level 1-9. Angka boleh satu atau beberapa sekaligus.</div>
+
+    <div class="kisi">
+      <div class="kartu">
+        <h2 style="margin:0 0 4px;font-size:15px">Satu ID</h2>
+        <div class="catatan">Angka ID 2-12 digit.</div>
+        <label>Angka ID</label>
+        <input id="kAngka" inputmode="numeric" placeholder="1234" style="letter-spacing:1px;font-size:17px">
+        <div class="dua">
+          <div><label>Piringan level</label><select id="kLevel">${opsiLevel}</select></div>
+          <div><label>Kategori</label><select id="kKat">${namaKat.map((n) => `<option value="${aman(n)}">${aman(n)}</option>`).join("")}</select></div>
+        </div>
+        <div class="dua">
+          <div><label>Harga (coin)</label><input id="kHarga" type="number" value="5000"></div>
+          <div><label>Hari</label><input id="kHari" type="number" value="30"></div>
+        </div>
+        <div class="baris" style="margin-top:12px"><button class="tbl" id="simpanAngka">Tambah ID Angka</button></div>
+        <div class="pesan" id="pesanAngka"></div>
+      </div>
+
+      <div class="kartu">
+        <h2 style="margin:0 0 4px;font-size:15px">Beberapa angka sekaligus</h2>
+        <div class="catatan">Pisahkan dengan koma atau spasi, mis. 1001, 1002, 1003.</div>
+        <label>Daftar angka ID</label>
+        <textarea id="kBanyak" rows="3" placeholder="1001, 1002, 1003" style="letter-spacing:1px"></textarea>
+        <div class="dua">
+          <div><label>Piringan level</label><select id="kLevelBanyak">${opsiLevel}</select></div>
+          <div><label>Kategori</label><select id="kKatBanyak">${namaKat.map((n) => `<option value="${aman(n)}">${aman(n)}</option>`).join("")}</select></div>
+        </div>
+        <div class="dua">
+          <div><label>Harga (coin)</label><input id="kHargaBanyak" type="number" value="5000"></div>
+          <div><label>Hari</label><input id="kHariBanyak" type="number" value="30"></div>
+        </div>
+        <div class="baris" style="margin-top:12px"><button class="tbl biru" id="simpanBanyak">Tambah Semua</button></div>
+        <div class="pesan" id="pesanBanyak"></div>
+      </div>
+    </div>
+
+    <div class="kartu">
+      <h2 style="margin:0 0 10px;font-size:15px">ID angka terakhir ditambahkan</h2>
+      <div class="tbltabel">
+        <table><thead><tr><th>Angka ID</th><th>Piringan</th><th>Harga</th><th>Hari</th><th>Aksi</th></tr></thead>
+        <tbody>${semua.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 15).map((x) => `
+          <tr>
+            <td><span class="lencana">${aman(x.value || x.customId || x.id)}</span></td>
+            <td>Level ${angka(x.plateLevel || 0)}</td>
+            <td>${angka(x.price || 0)} coin</td>
+            <td>${Number(x.days) === 3650 ? "Permanen" : angka(x.days || 0) + " hari"}</td>
+            <td><button class="tbl kecil merah" data-hapusid="${aman(x.id)}">Hapus</button></td>
+          </tr>`).join("") || '<tr><td colspan="5" class="kosong">Belum ada ID angka</td></tr>'}</tbody></table>
+      </div>
+    </div>`;
+
+  const simpanSatu = async (angkaId, lv, kat, harga, hari) => {
+    const nilai = String(angkaId).trim().toUpperCase();
+    if (!/^[A-Z0-9]{2,12}$/.test(nilai)) throw new Error("Angka ID harus 2-12 karakter angka atau huruf");
+    const id = "sid_" + nilai;
+    const warna = WARNA_LEVEL[lv - 1] || "#873CFF";
+    await simpanItemIdk({
+      id, slot: "idkhusus", value: nilai, name: "ID " + nilai, kategori: kat,
+      price: Number(harga || 0), days: Math.max(1, Number(hari || 30)),
+      plateLevel: lv, effect: "none",
+      c1: warna, c2: warna, c3: warna, c4: warna,
+      radius: 20, tinggi: 22, angka: 14, kilau: "none", kilauWarna: "#FFFFFF",
+      pemilik: "", aktif: true, dijual: true, store: true,
+      meta: false, kind: "image", url: "", hasData: false,
+      order: Date.now(), updatedAt: Date.now(),
+    });
+    return nilai;
+  };
+
+  $("simpanAngka").onclick = async () => {
+    try {
+      const lv = Number($("kLevel").value || 1);
+      const n = await simpanSatu($("kAngka").value, lv, $("kKat").value, $("kHarga").value, $("kHari").value);
+      tulis("pesanAngka", "ID angka " + n + " ditambahkan dengan piringan level " + lv + ".", "ok");
+      await HAL.tambahid();
+    } catch (e) { tulis("pesanAngka", galat(e), "galat"); }
+  };
+
+  $("simpanBanyak").onclick = async () => {
+    try {
+      const lv = Number($("kLevelBanyak").value || 1);
+      const daftar = $("kBanyak").value.split(/[^A-Za-z0-9]+/).filter(Boolean);
+      if (!daftar.length) throw new Error("Isi dulu daftar angka ID");
+      let ok = 0;
+      const gagal = [];
+      for (const a of daftar) {
+        try { await simpanSatu(a, lv, $("kKatBanyak").value, $("kHargaBanyak").value, $("kHariBanyak").value); ok++; }
+        catch (e) { gagal.push(a); }
+      }
+      tulis("pesanBanyak", ok + " ID ditambahkan" + (gagal.length ? ", gagal: " + gagal.join(", ") : "") + ".", gagal.length ? "galat" : "ok");
+      await HAL.tambahid();
+    } catch (e) { tulis("pesanBanyak", galat(e), "galat"); }
+  };
+
+  document.querySelectorAll("[data-hapusid]").forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm("Hapus ID ini dari Store?")) return;
+      try { await hapusItemIdk(b.dataset.hapusid); await HAL.tambahid(); }
+      catch (e) { alert(galat(e)); }
+    };
+  });
+};

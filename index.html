@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RAPS STAR · Developer Panel</title>
-<link rel="stylesheet" href="app.css">
+<title>RAPS STAR · Console</title>
+<link rel="stylesheet" href="app.css?v=2">
 </head>
 <body>
 
@@ -12,15 +12,15 @@
 <div id="masuk">
   <div class="kotakMasuk">
     <div class="logo">RAPS STAR</div>
-    <div class="sub">Developer Panel</div>
+    <div class="sub">Console Developer</div>
     <label>Email panel</label>
     <input id="email" type="email" placeholder="nama@email.com" autocomplete="username">
     <label>Sandi</label>
     <input id="sandi" type="password" placeholder="••••••••" autocomplete="current-password">
     <button class="tbl penuh" id="masukEmail">Masuk</button>
-    <button class="tbl penuh abu" id="masukGoogle">Masuk dengan Google</button>
+    <button class="tbl penuh abu" id="masukGoogle" style="margin-top:10px">Masuk dengan Google</button>
     <div class="pesan" id="pesanMasuk"></div>
-    <div class="catatan">Hanya pemilik dan akun yang terdaftar sebagai admin yang bisa memakai panel ini.</div>
+    <div class="catatan" style="margin-top:14px">Hanya pemilik dan akun yang terdaftar sebagai staf yang bisa memakai console ini.</div>
   </div>
 </div>
 
@@ -39,15 +39,16 @@
     <button class="menu" data-hal="user"><span class="ik">👤</span>User</button>
 
     <div class="grup">Aset</div>
+    <button class="menu" data-hal="tambahid"><span class="ik">➕</span>Tambah ID</button>
     <button class="menu" data-hal="vip19"><span class="ik">👑</span>VIP 1-9</button>
-    <button class="menu" data-hal="vip"><span class="ik">👑</span>VIP</button>
+    <button class="menu" data-hal="vip"><span class="ik">🎖</span>VIP</button>
     <button class="menu" data-hal="frame"><span class="ik">🖼</span>Bingkai</button>
     <button class="menu" data-hal="gift"><span class="ik">🎁</span>Give</button>
-    <button class="menu" data-hal="tag"><span class="ik">🏷️</span>Tag Official</button>
+    <button class="menu" data-hal="tag"><span class="ik">🏷</span>Tag Official</button>
     <button class="menu" data-hal="medali"><span class="ik">🏅</span>Medali</button>
     <button class="menu" data-hal="badge"><span class="ik">💎</span>VIP Badge</button>
     <button class="menu" data-hal="idunik"><span class="ik">🔢</span>ID Unik</button>
-    <button class="menu" data-hal="idcantik"><span class="ik">🔢</span>ID Cantik</button>
+    <button class="menu" data-hal="idcantik"><span class="ik">✨</span>ID Cantik</button>
     <button class="menu" data-hal="idk_daftar"><span class="ik">🆔</span>ID Khusus · Daftar</button>
     <button class="menu" data-hal="idk_kategori"><span class="ik">🗂</span>ID Khusus · Kategori</button>
     <button class="menu" data-hal="idk_piringan"><span class="ik">💿</span>ID Khusus · Piringan</button>
@@ -65,7 +66,7 @@
     <div class="grup">Konten</div>
     <button class="menu" data-hal="banner"><span class="ik">🎏</span>Banner</button>
     <button class="menu" data-hal="game"><span class="ik">🎮</span>Game</button>
-    <button class="menu" data-hal="roomofficial"><span class="ik">🏛️</span>Room Official</button>
+    <button class="menu" data-hal="roomofficial"><span class="ik">🏛</span>Room Official</button>
     <button class="menu" data-hal="sematkan"><span class="ik">📌</span>Sematkan Room</button>
 
     <div class="grup">Sistem</div>
@@ -93,7 +94,7 @@
 <!-- ============ MODAL ============ -->
 <div id="modal">
   <div class="dialog">
-    <div class="judul"><span id="modalJudul">New</span><button id="modalTutup">×</button></div>
+    <div class="judul"><span id="modalJudul">Baru</span><button id="modalTutup">×</button></div>
     <div id="modalIsi"></div>
     <div class="kaki">
       <button class="tbl" id="modalSimpan">Simpan</button>
@@ -103,6 +104,6 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=12"></script>
+<script type="module" src="app.js?v=13"></script>
 </body>
 </html>

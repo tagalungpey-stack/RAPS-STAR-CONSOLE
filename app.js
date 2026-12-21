@@ -170,7 +170,9 @@ const JUDUL = {
   dashboard: "Dashboard", user: "User", manager: "Manager", admin: "Admin", seller: "Coin Seller",
   frame: "Frame", banner: "Banner", vip: "VIP", game: "Game", coin: "Coin", blokir: "Blokir", diagnosa: "Diagnosa", rilis: "Rilis", vip19: "VIP 1-9", gift: "Gift", tag: "Tag Official",
   medali: "Medali", badge: "VIP Badge", idunik: "ID Unik", idcantik: "ID Cantik", cashback: "Cashback",
-  idkhusus: "ID Khusus", idk_daftar: "ID Khusus · Daftar ID", idk_kategori: "ID Khusus · Kategori", idk_piringan: "ID Khusus · Piringan per Level", idk_beri: "ID Khusus · Beri ID", idk_riwayat: "ID Khusus · Riwayat"
+  idkhusus: "ID Khusus", idk_daftar: "ID Khusus · Daftar ID", idk_kategori: "ID Khusus · Kategori", idk_piringan: "ID Khusus · Piringan per Level", idk_beri: "ID Khusus · Beri ID", idk_riwayat: "ID Khusus · Riwayat",
+  tambahid: "Tambah ID", superadmin: "Super Admin", bd: "BD", cs: "CS",
+  sematkan: "Sematkan Room", topup: "Harga Top Up"
 };
 const HAL = {};
 let halAktif = "dashboard";
@@ -2113,3 +2115,119 @@ HAL.banner = async () => { await _banner(); kartuTautan("Banner", "banner", fals
 
 const _tag = HAL.tag;
 HAL.tag = async () => { await _tag(); kartuTautan("Tag official", "title", false); };
+
+/* =====================================================================
+   TAMBAH ID: satu halaman untuk ID Cantik dan ID Khusus
+   ===================================================================== */
+HAL.tambahid = async () => {
+  const snap = await getDocs(collection(db, "vipConfig"));
+  const semua = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const cantik = semua.filter((x) => (x.slot || "") === "uid");
+  const khusus = semua.filter((x) => (x.slot || "") === "idkhusus");
+  let kategori = [];
+  try {
+    const k = await getDoc(doc(db, "settings", "sidCategories"));
+    kategori = k.exists() ? (k.data().list || []) : [];
+  } catch (e) { }
+
+  $("isi").innerHTML = `
+    <h1>Tambah ID</h1>
+    <div class="catatan" style="margin-bottom:14px">Tambahkan ID baru tanpa membuka menu lain. ID Cantik tampil di halaman ID Khusus di Store, ID Khusus tampil dengan kapsul angka bergradasi.</div>
+
+    <div class="kisi" style="margin-bottom:18px">
+      <div class="kartu">
+        <h2 style="margin:0 0 4px;font-size:15px">ID Cantik</h2>
+        <div class="catatan">Nomor pendek atau nama, dijual di Store.</div>
+        <label>Nomor atau nama</label>
+        <input id="cNomor" placeholder="6633499 atau AMIRA" style="text-transform:uppercase">
+        <div class="dua">
+          <div><label>Harga (coin)</label><input id="cHarga" type="number" value="50000"></div>
+          <div><label>Hari</label><input id="cHari" type="number" value="30"></div>
+        </div>
+        <div class="catatan">Hari 3650 ditampilkan sebagai Permanen.</div>
+        <div class="baris" style="margin-top:12px"><button class="tbl" id="simpanCantik">Tambah ID Cantik</button></div>
+        <div class="pesan" id="pesanCantik"></div>
+      </div>
+
+      <div class="kartu">
+        <h2 style="margin:0 0 4px;font-size:15px">ID Khusus</h2>
+        <div class="catatan">ID dengan kapsul warna dan piringan level 1-9.</div>
+        <label>ID (2-10 huruf/angka)</label>
+        <input id="kValue" placeholder="RAPS01" style="text-transform:uppercase">
+        <label>Kategori</label>
+        <select id="kKat">${(kategori.length ? kategori : [{ nama: "Umum" }]).map((x) => `<option value="${aman(x.nama || x)}">${aman(x.nama || x)}</option>`).join("")}</select>
+        <div class="dua">
+          <div><label>Harga (coin)</label><input id="kHarga" type="number" value="5000"></div>
+          <div><label>Hari</label><input id="kHari" type="number" value="30"></div>
+        </div>
+        <div class="dua">
+          <div><label>Piringan level (0-9)</label><input id="kPlate" type="number" min="0" max="9" value="0"></div>
+          <div><label>Warna dasar</label><input id="kWarna" type="color" value="#873CFF"></div>
+        </div>
+        <div class="baris" style="margin-top:12px"><button class="tbl biru" id="simpanKhusus">Tambah ID Khusus</button></div>
+        <div class="pesan" id="pesanKhusus"></div>
+      </div>
+    </div>
+
+    <div class="kartu">
+      <h2 style="margin:0 0 10px;font-size:15px">ID terakhir ditambahkan</h2>
+      <div class="tbltabel">
+        <table><thead><tr><th>Jenis</th><th>ID</th><th>Harga</th><th>Hari</th><th>Aksi</th></tr></thead>
+        <tbody>${[...cantik, ...khusus].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 12).map((x) => `
+          <tr>
+            <td>${(x.slot === "uid") ? "ID Cantik" : "ID Khusus"}</td>
+            <td><span class="lencana">${aman(x.customId || x.value || x.id)}</span></td>
+            <td>${angka(x.price || 0)} coin</td>
+            <td>${Number(x.days) === 3650 ? "Permanen" : angka(x.days || 0) + " hari"}</td>
+            <td><button class="tbl kecil merah" data-hapusid="${aman(x.id)}">Hapus</button></td>
+          </tr>`).join("") || '<tr><td colspan="5" class="kosong">Belum ada ID</td></tr>'}</tbody></table>
+      </div>
+    </div>`;
+
+  $("simpanCantik").onclick = async () => {
+    try {
+      const nomor = $("cNomor").value.trim().toUpperCase();
+      if (!/^[A-Z0-9_]{3,16}$/.test(nomor)) throw new Error("Nomor 3-16 karakter: huruf, angka, atau _");
+      const id = "uid_" + nomor;
+      const data = {
+        id, slot: "uid", name: "ID " + nomor, customId: nomor, url: "", kind: "image",
+        price: Number($("cHarga").value || 0), days: Math.max(1, Number($("cHari").value || 30)),
+        order: Date.now(), store: true, meta: false, hasData: false, updatedAt: Date.now(),
+      };
+      await setDoc(doc(db, "vipConfig", id), data, { merge: true });
+      tulis("pesanCantik", "ID " + nomor + " ditambahkan.", "ok");
+      await HAL.tambahid();
+    } catch (e) { tulis("pesanCantik", galat(e), "galat"); }
+  };
+
+  $("simpanKhusus").onclick = async () => {
+    try {
+      const value = $("kValue").value.trim().toUpperCase();
+      if (!/^[A-Z0-9]{2,10}$/.test(value)) throw new Error("ID harus 2-10 huruf atau angka");
+      const id = "sid_" + value;
+      const warna = $("kWarna").value;
+      await simpanItemIdk({
+        id, slot: "idkhusus", value, name: "ID " + value, kategori: $("kKat").value,
+        price: Number($("kHarga").value || 0), days: Math.max(1, Number($("kHari").value || 30)),
+        plateLevel: Math.max(0, Math.min(9, Number($("kPlate").value || 0))),
+        effect: "none", c1: warna, c2: warna, c3: warna, c4: warna,
+        radius: 20, tinggi: 22, angka: 14, kilau: "none", kilauWarna: "#FFFFFF",
+        pemilik: "", aktif: true, dijual: true, store: true,
+        meta: false, kind: "image", url: "", hasData: false,
+        order: Date.now(), updatedAt: Date.now(),
+      });
+      tulis("pesanKhusus", "ID Khusus " + value + " ditambahkan.", "ok");
+      await HAL.tambahid();
+    } catch (e) { tulis("pesanKhusus", galat(e), "galat"); }
+  };
+
+  document.querySelectorAll("[data-hapusid]").forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm("Hapus ID ini dari Store?")) return;
+      try {
+        await hapusItemIdk(b.dataset.hapusid);
+        await HAL.tambahid();
+      } catch (e) { alert(galat(e)); }
+    };
+  });
+};

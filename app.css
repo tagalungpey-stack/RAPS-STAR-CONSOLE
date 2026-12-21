@@ -176,3 +176,10 @@ td .tbl.kecil + .tbl.kecil{margin-left:6px}
   .bar{padding:10px 13px}
   .bar .jejak{display:none}
 }
+
+/* Penanda versi di bawah menu, supaya mudah dicek tampilan mana yang terbuka. */
+.capVersi{
+  margin:auto 10px 12px; padding:8px 10px; border-radius:10px; text-align:center;
+  font-size:11px; letter-spacing:.4px; color:#8ea3ad; background:rgba(61,220,151,.08);
+  border:1px solid rgba(61,220,151,.18)
+}

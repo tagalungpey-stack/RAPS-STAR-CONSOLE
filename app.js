@@ -2231,3 +2231,105 @@ HAL.tambahid = async () => {
     };
   });
 };
+
+/* =====================================================================
+   HARGA TOP UP (versi yang dibaca aplikasi)
+   Aplikasi membaca Firestore vipConfig/topupPacks dengan field packs:
+   [{ coins: 1000000, price: "Rp 6.000" }], cadangannya Realtime Database
+   rocketCfg/topupPacks. Panel ini menulis keduanya sekaligus.
+   ===================================================================== */
+const TOPUP_BAWAAN = [
+  { coins: 1000000, price: "Rp 6.000" },
+  { coins: 3000000, price: "Rp 18.000" },
+  { coins: 10000000, price: "Rp 58.000" },
+  { coins: 30000000, price: "Rp 170.000" },
+];
+
+async function muatTopup() {
+  try {
+    const d = await getDoc(doc(db, "vipConfig", "topupPacks"));
+    const arr = d.exists() ? d.get("packs") : null;
+    if (Array.isArray(arr) && arr.length) {
+      return arr
+        .map((x) => ({ coins: Number(x.coins || 0), price: String(x.price || "").trim() }))
+        .filter((x) => x.coins > 0 && x.price);
+    }
+  } catch (e) { }
+  return TOPUP_BAWAAN.slice();
+}
+
+async function simpanTopup(daftar) {
+  const packs = daftar
+    .map((x) => ({ coins: Number(x.coins || 0), price: String(x.price || "").trim() }))
+    .filter((x) => x.coins > 0 && x.price)
+    .sort((a, b) => a.coins - b.coins);
+  await setDoc(doc(db, "vipConfig", "topupPacks"), { packs, updatedAt: Date.now() }, { merge: true });
+  // Cermin di Realtime Database, dipakai aplikasi kalau Firestore menolak izin.
+  try {
+    const isi = {};
+    packs.forEach((x, i) => { isi["p" + i] = x; });
+    await setBaru(rRefBaru(rtdbBaru, "rocketCfg/topupPacks"), isi);
+  } catch (e) { }
+  return packs;
+}
+
+HAL.topup = async () => {
+  const daftar = await muatTopup();
+  const baris = daftar.map((x, i) => `<tr>
+      <td>${angka(x.coins)} coin</td>
+      <td><b>${aman(x.price)}</b></td>
+      <td>
+        <button class="tbl kecil biru" data-ubahtop="${i}">Ubah</button>
+        <button class="tbl kecil merah" data-hapustop="${i}">Hapus</button>
+      </td>
+    </tr>`).join("");
+
+  $("isi").innerHTML = `
+    <h1>Harga Top Up</h1>
+    <div class="catatan" style="margin-bottom:14px">Daftar paket coin yang tampil di halaman Dompet aplikasi. Aplikasi membacanya setiap Dompet dibuka, jadi perubahan langsung terpakai tanpa perlu versi baru.</div>
+    <div class="baris"><button class="tbl" id="tambahTopup">+ Tambah paket</button>
+      <button class="tbl abu" id="resetTopup">Kembalikan bawaan</button></div>
+    <div class="kartu tbltabel">
+      <table><thead><tr><th>Jumlah coin</th><th>Harga</th><th>Aksi</th></tr></thead>
+      <tbody>${baris || '<tr><td colspan="3" class="kosong">Belum ada paket</td></tr>'}</tbody></table>
+    </div>
+    <div class="pesan" id="pesanTopup"></div>`;
+
+  const form = (x) => `
+    <label>Jumlah coin</label><input id="tCoin" type="number" value="${Number(x?.coins || 1000000)}">
+    <label>Harga (tulis seperti tampil di aplikasi)</label><input id="tPrice" value="${aman(x?.price || "Rp 6.000")}" placeholder="Rp 6.000">
+    <div class="catatan">Contoh: Rp 6.000. Boleh juga Rp 6.000 / 1 juta coin.</div>`;
+
+  $("tambahTopup").onclick = () => modal("Paket top up baru", form(null), async () => {
+    const baru = await muatTopup();
+    baru.push({ coins: Number($("tCoin").value || 0), price: $("tPrice").value.trim() });
+    await simpanTopup(baru);
+  });
+
+  document.querySelectorAll("[data-ubahtop]").forEach((b) => {
+    const i = Number(b.dataset.ubahtop);
+    b.onclick = () => modal("Ubah paket", form(daftar[i]), async () => {
+      const baru = await muatTopup();
+      baru[i] = { coins: Number($("tCoin").value || 0), price: $("tPrice").value.trim() };
+      await simpanTopup(baru);
+    });
+  });
+
+  document.querySelectorAll("[data-hapustop]").forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm("Hapus paket ini dari aplikasi?")) return;
+      try {
+        const baru = await muatTopup();
+        baru.splice(Number(b.dataset.hapustop), 1);
+        await simpanTopup(baru);
+        await HAL.topup();
+      } catch (e) { alert(galat(e)); }
+    };
+  });
+
+  $("resetTopup").onclick = async () => {
+    if (!confirm("Kembalikan ke empat paket bawaan?")) return;
+    await simpanTopup(TOPUP_BAWAAN);
+    await HAL.topup();
+  };
+};

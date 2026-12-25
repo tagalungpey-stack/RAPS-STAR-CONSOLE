@@ -1831,7 +1831,13 @@ HAL.roomofficial = async () => {
 
   document.querySelectorAll("[data-tanda]").forEach((b) => {
     b.onclick = async () => {
-      await updateDoc(doc(db, "rooms", b.dataset.tanda), { official: b.dataset.nilai === "1" });
+      const nyala = b.dataset.nilai === "1";
+      await updateDoc(doc(db, "rooms", b.dataset.tanda), { official: nyala });
+      // Salinan di Realtime Database dipakai aplikasi versi lama sebagai sumber lencana.
+      try {
+        await setBaru(rRefBaru(rtdbBaru, "officialRooms/" + b.dataset.tanda), nyala ? true : null);
+        await setBaru(rRefBaru(rtdbBaru, "_owner/officialRooms/" + b.dataset.tanda), nyala ? true : null);
+      } catch (e) { }
       HAL.roomofficial();
     };
   });
@@ -1870,6 +1876,10 @@ HAL.roomofficial = async () => {
       official: true,
       createdAt: Date.now(),
     });
+    try {
+      await setBaru(rRefBaru(rtdbBaru, "officialRooms/" + ref.id), true);
+      await setBaru(rRefBaru(rtdbBaru, "_owner/officialRooms/" + ref.id), true);
+    } catch (e) { }
     HAL.roomofficial();
   });
 };

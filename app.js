@@ -158,27 +158,29 @@ function muatGIS() {
   });
 }
 
+// Login Google lewat Firebase (bukan Google Identity Services langsung).
+// Jalur ini memakai iframe resmi raps-star.firebaseapp.com yang sudah diizinkan
+// Google, jadi tidak kena origin_mismatch walau panel ada di github.io.
 $("masukGoogle").onclick = async () => {
   tulis("pesanMasuk", "Membuka Google…", "info");
+  const penyedia = new GoogleAuthProvider();
+  penyedia.setCustomParameters({ prompt: "select_account" });
   try {
-    await muatGIS();
-    const klien = google.accounts.oauth2.initTokenClient({
-      client_id: GOOGLE_CLIENT_ID,
-      scope: "openid email profile",
-      prompt: "select_account",
-      callback: async (resp) => {
-        try {
-          if (resp.error) { tulis("pesanMasuk", "Google menolak: " + resp.error + (resp.error_description ? " (" + resp.error_description + ")" : ""), ""); return; }
-          tulis("pesanMasuk", "Memverifikasi akun…", "info");
-          const cred = GoogleAuthProvider.credential(null, resp.access_token);
-          await signInWithCredential(auth, cred);
-        } catch (e) { tulis("pesanMasuk", "Gagal masuk: " + galat(e) + (e?.code ? " [" + e.code + "]" : ""), ""); }
-      },
-      error_callback: (er) => tulis("pesanMasuk", "Login Google diblokir (" + (er?.type || "tidak diketahui") + "). Pakai kolom Email panel dan Sandi, atau tekan Lupa sandi untuk mengatur sandi baru.", "")
-    });
-    klien.requestAccessToken();
-  } catch (e) { tulis("pesanMasuk", galat(e), ""); }
+    await signInWithPopup(auth, penyedia);
+  } catch (e) {
+    const kode = String(e?.code || "");
+    if (kode.includes("popup-blocked") || kode.includes("popup-closed-by-user") || kode.includes("cancelled-popup-request") || kode.includes("operation-not-supported")) {
+      tulis("pesanMasuk", "Popup diblokir, mengalihkan lewat halaman Google…", "info");
+      try { await signInWithRedirect(auth, penyedia); return; } catch (e2) { tulis("pesanMasuk", galat(e2), ""); return; }
+    }
+    if (kode.includes("unauthorized-domain")) {
+      tulis("pesanMasuk", "Domain panel belum diizinkan. Tambahkan tagalungpey-stack.github.io di Firebase Authentication → Settings → Authorized domains.", "");
+    } else {
+      tulis("pesanMasuk", galat(e), "");
+    }
+  }
 };
+
 getRedirectResult(auth).catch((e) => tulis("pesanMasuk", "Redirect gagal: " + galat(e) + (e?.code ? " [" + e.code + "]" : ""), ""));
 $("keluar").onclick = () => signOut(auth);
 

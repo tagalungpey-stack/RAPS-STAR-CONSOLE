@@ -125,6 +125,23 @@ $("masukEmail").onclick = async () => {
   } catch (e) { tulis("pesanMasuk", galat(e), ""); }
 };
 
+// Lupa sandi: kirim tautan atur ulang ke email panel. Jalan tanpa tombol Google,
+// jadi pemilik tetap bisa masuk walau popup Google diblokir.
+$("lupaSandi").onclick = async () => {
+  const email = $("email").value.trim();
+  if (!email) { tulis("pesanMasuk", "Isi Email panel dulu, lalu tekan Lupa sandi.", ""); return; }
+  tulis("pesanMasuk", "Mengirim tautan atur sandi…", "info");
+  try {
+    await sendPasswordResetEmail(auth, email);
+    tulis("pesanMasuk", "Tautan atur sandi sudah dikirim ke " + email + ". Buka kotak masuk atau folder spam, atur sandi baru, lalu masuk lagi.", "ok");
+  } catch (e) {
+    const kode = String(e?.code || "");
+    if (kode.includes("user-not-found")) tulis("pesanMasuk", "Email ini belum terdaftar sebagai akun panel.", "");
+    else if (kode.includes("invalid-email")) tulis("pesanMasuk", "Format email belum benar.", "");
+    else tulis("pesanMasuk", galat(e), "");
+  }
+};
+
 const GOOGLE_CLIENT_ID = "109949114150-5spe8v63r5tfl1jhpqt19iddm6d5bcfl.apps.googleusercontent.com";
 
 // Login Google lewat Google Identity Services (tanpa redirect lintas-domain),
@@ -157,7 +174,7 @@ $("masukGoogle").onclick = async () => {
           await signInWithCredential(auth, cred);
         } catch (e) { tulis("pesanMasuk", "Gagal masuk: " + galat(e) + (e?.code ? " [" + e.code + "]" : ""), ""); }
       },
-      error_callback: (er) => tulis("pesanMasuk", "Login Google dibatalkan atau diblokir (" + (er?.type || "tidak diketahui") + "). Izinkan popup lalu coba lagi.", "")
+      error_callback: (er) => tulis("pesanMasuk", "Login Google diblokir (" + (er?.type || "tidak diketahui") + "). Pakai kolom Email panel dan Sandi, atau tekan Lupa sandi untuk mengatur sandi baru.", "")
     });
     klien.requestAccessToken();
   } catch (e) { tulis("pesanMasuk", galat(e), ""); }

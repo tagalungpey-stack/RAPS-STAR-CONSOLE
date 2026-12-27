@@ -493,6 +493,28 @@ HAL.seller = async () => {
       });
   });
 
+  document.querySelectorAll("[data-simpan]").forEach((b) => {
+    b.onclick = async () => {
+      const id = b.dataset.simpan;
+      const harga = Number(document.querySelector(`[data-harga="${id}"]`).value || 0);
+      const hari = Number(document.querySelector(`[data-hari="${id}"]`).value || 30);
+      const info = document.getElementById("sim-" + id);
+      if (info) { info.className = "pesan info"; info.textContent = "Menyimpan…"; }
+      try {
+        await updateDoc(doc(db, "vipConfig", id), { price: harga, days: hari, updatedAt: Date.now() });
+        // Cermin ke Realtime Database supaya aplikasi langsung memakai harga baru.
+        try {
+          const d = await getDoc(doc(db, "vipConfig", id));
+          if (d.exists()) await setBaru(rRefBaru(rtdbBaru, "vipCfg/" + id), d.data());
+        } catch (e) { }
+        if (info) { info.className = "pesan ok"; info.textContent = `Tersimpan: ${angka(harga)} coin, ${hari} hari.`; }
+        setTimeout(() => { if (info) info.textContent = ""; }, 2500);
+      } catch (e) {
+        if (info) { info.className = "pesan"; info.textContent = "Gagal: " + galat(e); }
+      }
+    };
+  });
+
   document.querySelectorAll("[data-hapus]").forEach((b) => {
     b.onclick = async () => {
       if (!confirm("Hapus seller ini?")) return;
@@ -546,12 +568,19 @@ async function halamanVipConfig(slot, judul) {
       <div class="info"><b>${aman(x.name || x.id)}</b>
         <span>${angka(x.price)} coin · ${angka(x.days)} hari</span>
         <span>${aman(x.id)}</span>
-        <div class="aksi"><button class="tbl kecil merah" data-hapus="${aman(x.id)}">Hapus</button></div>
+        <div class="baris" style="gap:6px;margin:8px 0;flex-wrap:wrap">
+          <input type="number" data-harga="${aman(x.id)}" value="${Number(x.price) || 0}" style="width:104px" title="Harga coin">
+          <input type="number" data-hari="${aman(x.id)}" value="${Number(x.days) || 30}" style="width:74px" title="Masa aktif (hari)">
+          <button class="tbl kecil" data-simpan="${aman(x.id)}">Simpan</button>
+          <button class="tbl kecil merah" data-hapus="${aman(x.id)}">Hapus</button>
+        </div>
+        <div class="pesan" id="sim-${aman(x.id)}"></div>
       </div>
     </div>`).join("") || '<div class="kosong">Belum ada ' + judul + "</div>";
 
   $("isi").innerHTML = `<h1>${judul}</h1>
     <div class="baris"><button class="tbl" id="tambahItem">+ New ${judul}</button></div>
+    <div class="catatan">Ubah harga coin dan masa aktif langsung di kartu, lalu tekan Simpan. Harga langsung dipakai aplikasi.</div>
     <div class="kisi">${kartu}</div>`;
 
   $("tambahItem").onclick = () => modal("New " + judul, `

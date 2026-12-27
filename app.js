@@ -437,7 +437,20 @@ HAL.admin = () => halamanStaf("admin", "Admin");
 
 /* ================= HALAMAN: coin seller ================= */
 HAL.seller = async () => {
-  const snap = await getDocs(collection(db, "sellers"));
+  let snap;
+  try {
+    snap = await getDocs(collection(db, "sellers"));
+  } catch (e) {
+    // Aturan Firestore yang terpasang belum memuat koleksi sellers.
+    $("isi").innerHTML = `<h1>Coin Seller</h1>
+      <div class="kartu" style="padding:16px">
+        <b style="color:#ff9c9c">Aturan Firestore menolak akses ke data seller.</b>
+        <p class="catatan" style="margin-top:8px">Aturan yang terpasang di Firebase masih versi lama dan belum memuat koleksi <code>sellers</code> dan <code>sellerKirim</code>. Buka halaman aturan, tekan Salin semua, lalu tempel di Firebase Console → Firestore Database → Rules → Publish.</p>
+        <div class="baris"><button class="tbl" onclick="window.open('aturan.html','_blank')">Buka halaman aturan</button></div>
+        <div class="pesan" style="margin-top:8px">${aman(galat(e))}</div>
+      </div>`;
+    return;
+  }
   const baris = snap.docs.map((d) => {
     const s = d.data();
     return `<tr><td>${aman(s.store || "-")}</td><td><span class="lencana">${aman(d.id.slice(0, 10))}</span></td>
@@ -447,7 +460,12 @@ HAL.seller = async () => {
       <button class="tbl kecil merah" data-hapus="${aman(d.id)}">Hapus</button></td></tr>`;
   }).join("") || '<tr><td colspan="6" class="kosong">Belum ada seller</td></tr>';
 
-  const minta = await getDocs(query(collection(db, "sellerKirim"), where("status", "==", "menunggu"), limit(20)));
+  let minta;
+  try {
+    minta = await getDocs(query(collection(db, "sellerKirim"), where("status", "==", "menunggu"), limit(20)));
+  } catch (e) {
+    minta = { docs: [] };
+  }
   const barisMinta = minta.docs.map((d) => {
     const r = d.data();
     return `<tr><td><span class="lencana">${aman(String(r.dari || "").slice(0, 10))}</span></td>

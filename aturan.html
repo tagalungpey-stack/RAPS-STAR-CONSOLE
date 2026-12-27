@@ -57,13 +57,6 @@ service cloud.firestore {
       return isPemilik() || terdaftarPanel();
     }
 
-    // Manager aplikasi: akun yang punya dokumen stafApk dengan peran manager aktif.
-    function managerAktif() {
-      return signedIn()
-        &amp;&amp; exists(/databases/$(database)/documents/stafApk/$(request.auth.uid))
-        &amp;&amp; get(/databases/$(database)/documents/stafApk/$(request.auth.uid)).data.peran.manager.aktif == true;
-    }
-
     // ---------- akun panel developer ----------
     // Dibaca supaya panel tahu siapa yang boleh masuk.
     // Hanya owner yang boleh menambah atau mencabut admin.
@@ -84,9 +77,6 @@ service cloud.firestore {
     match /stafApk/{uid} {
       allow read: if signedIn();
       allow write: if isAdmin();
-      // Manager hanya boleh memperbarui dokumennya sendiri (memotong stok coin).
-      allow update: if isOwner(uid) &amp;&amp; managerAktif()
-        &amp;&amp; request.resource.data.diff(resource.data).affectedKeys().hasOnly([&#x27;peran&#x27;, &#x27;diperbarui&#x27;]);
     }
 
     match /panelStok/{email} {
@@ -121,11 +111,6 @@ service cloud.firestore {
 
     match /wallets/{uid} {
       allow read, write: if isOwner(uid) || isAdmin();
-      // Manager hanya boleh mengubah kolom hadiah (coin, VIP, item), bukan
-      // kolom lain seperti diamond atau exp.
-      allow update: if managerAktif()
-        &amp;&amp; request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly([&#x27;coins&#x27;, &#x27;vip&#x27;, &#x27;vipUntil&#x27;, &#x27;inv&#x27;, &#x27;diperbarui&#x27;]);
     }
 
     match /visits/{uid}/logs/{visitor} {
@@ -264,6 +249,12 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // daftar berkas hasil unggahan panel (Firebase Storage)
+    match /aset/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
     // ---------- keluarga ----------
     match /families/{fid} {
       allow read: if signedIn();
@@ -282,19 +273,37 @@ service cloud.firestore {
       allow write: if isOwner(uid);
     }
 
-    // Catatan transaksi game: kunci = nomor transaksi, mencegah satu taruhan
-    // terpotong dua kali. Pemain hanya boleh membuat catatan atas namanya sendiri.
-    match /gameLog/{trx} {
-      // get dibolehkan untuk semua yang login supaya transaksi bisa mengecek
-      // apakah nomor ini sudah pernah dipakai (dokumen belum ada = resource null).
-      allow get: if signedIn();
-      allow list: if false;
-      allow create: if signedIn() &amp;&amp; request.resource.data.uid == request.auth.uid;
-      allow update, delete: if false;
-    }
-
     match /{document=**} {
       allow read, write: if false;
+    }
+
+    // Coin seller: dokumen dibuat dan diatur panel developer. Seller hanya boleh
+    // membaca miliknya dan mengubah data tampilan (foto, nama, WA). Stok tidak
+    // bisa diubah dari aplikasi.
+    match /sellers/{uid} {
+      allow read: if signedIn();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (isOwner(uid)
+            &amp;&amp; request.resource.data.diff(resource.data).affectedKeys().hasOnly([&#x27;photo&#x27;, &#x27;nama&#x27;, &#x27;wa&#x27;, &#x27;wa_link&#x27;, &#x27;updatedAt&#x27;]));
+
+      match /riwayat/{id} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow write: if isAdmin();
+      }
+    }
+
+    // Permintaan kirim coin dari seller. Seller hanya MEMBUAT permintaan;
+    // panel developer yang memotong stok dan menambah saldo penerima, jadi
+    // dompet orang lain tidak pernah bisa ditulis dari HP.
+    match /sellerKirim/{id} {
+      allow read: if isAdmin() || (signedIn() &amp;&amp; resource.data.dari == request.auth.uid);
+      allow create: if signedIn()
+        &amp;&amp; request.resource.data.dari == request.auth.uid
+        &amp;&amp; request.resource.data.status == &#x27;menunggu&#x27;
+        &amp;&amp; request.resource.data.coins is int
+        &amp;&amp; request.resource.data.coins &gt; 0;
+      allow update, delete: if isAdmin();
     }
   }
 }

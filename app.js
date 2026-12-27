@@ -626,7 +626,42 @@ async function halamanVipConfig(slot, judul) {
     };
   });
 }
-HAL.frame = () => halamanVipConfig("frame", "Frame");
+HAL.frame = async () => {
+  await halamanVipConfig("frame", "Frame");
+  // Tombol impor dua bingkai SVGA baru (frame admin dan frame spesial).
+  const baris = document.querySelector("#isi .baris");
+  if (!baris || document.getElementById("impFrame")) return;
+  const b = document.createElement("button");
+  b.className = "tbl"; b.id = "impFrame"; b.style.background = "#16a34a";
+  b.textContent = "Impor 2 bingkai baru";
+  const info = document.createElement("div");
+  info.className = "pesan"; info.id = "impFramePesan";
+  baris.appendChild(b); baris.after(info);
+  b.onclick = async () => {
+    const dasar = "https://tagalungpey-stack.github.io/RAPS-STAR-APK/aset/frame/";
+    const daftar = [
+      { id: "panel_frame_admin", nama: "Frame Admin", file: "frame_admin.svga", harga: 5000 },
+      { id: "panel_frame_spesial", nama: "Frame Spesial", file: "frame_spesial.svga", harga: 3000 }
+    ];
+    info.className = "pesan info"; info.textContent = "Menyimpan…";
+    try {
+      let k = 0;
+      for (const d of daftar) {
+        const data = {
+          id: d.id, slot: "frame", name: d.nama, url: dasar + d.file, kind: "svga",
+          price: d.harga, days: 30, order: Date.now() + k,
+          store: true, meta: false, hasData: false, updatedAt: Date.now()
+        };
+        await setDoc(doc(db, "vipConfig", d.id), data, { merge: true });
+        try { await setBaru(rRefBaru(rtdbBaru, "vipCfg/" + d.id), data); } catch (e) { }
+        k++;
+      }
+      info.className = "pesan ok";
+      info.textContent = "Dua bingkai tersimpan. Buka aplikasi di Store > Bingkai.";
+      setTimeout(() => bukaHalaman(halAktif), 1400);
+    } catch (e) { info.className = "pesan"; info.textContent = "Gagal: " + galat(e); }
+  };
+};
 HAL.vip = () => halamanVipConfig("vip", "VIP");
 HAL.medali = () => halamanVipConfig("medal", "Medali");
 HAL.badge = async () => {

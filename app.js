@@ -511,6 +511,36 @@ HAL.seller = async () => {
       });
   });
 
+  // Kirim item ke satu akun: dibuat salinan bertanda targetUid dengan store=false,
+  // jadi tidak dijual di Store tetapi muncul di tas akun penerima.
+  const petaItem = {};
+  item.forEach((x) => { petaItem[x.id] = x; });
+  document.querySelectorAll("[data-kirim]").forEach((b) => {
+    b.onclick = () => {
+      const asal = petaItem[b.dataset.kirim];
+      if (!asal) return;
+      modal("Kirim " + (asal.name || asal.id), `
+        <label>ID atau UID penerima</label><input id="krUid" placeholder="10010227">
+        <label>Masa aktif (hari)</label><input id="krHari" type="number" value="${Number(asal.days) || 30}">
+        <div class="catatan">Item ini tidak dijual di Store, langsung masuk tas akun penerima.</div>`,
+      async () => {
+        const uid = await uidDari($("krUid").value);
+        const hari = Number($("krHari").value || 30);
+        const idBaru = "kirim_" + asal.id + "_" + String(uid).slice(0, 12);
+        const data = {
+          id: idBaru, slot: asal.slot, name: asal.name || asal.id,
+          url: asal.url || "", kind: asal.kind || "svga",
+          price: 0, days: hari, order: Date.now(),
+          store: false, meta: false, hasData: false,
+          targetUid: uid, updatedAt: Date.now()
+        };
+        await setDoc(doc(db, "vipConfig", idBaru), data, { merge: true });
+        try { await setBaru(rRefBaru(rtdbBaru, "vipCfg/" + idBaru), data); } catch (e) { }
+        alert("Terkirim. Item muncul di tas akun penerima.");
+      });
+    };
+  });
+
   document.querySelectorAll("[data-simpan]").forEach((b) => {
     b.onclick = async () => {
       const id = b.dataset.simpan;
@@ -590,6 +620,7 @@ async function halamanVipConfig(slot, judul) {
           <input type="number" data-harga="${aman(x.id)}" value="${Number(x.price) || 0}" style="width:104px" title="Harga coin">
           <input type="number" data-hari="${aman(x.id)}" value="${Number(x.days) || 30}" style="width:74px" title="Masa aktif (hari)">
           <button class="tbl kecil" data-simpan="${aman(x.id)}">Simpan</button>
+          <button class="tbl kecil biru" data-kirim="${aman(x.id)}">Kirim</button>
           <button class="tbl kecil merah" data-hapus="${aman(x.id)}">Hapus</button>
         </div>
         <div class="pesan" id="sim-${aman(x.id)}"></div>

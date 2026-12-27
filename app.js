@@ -576,7 +576,8 @@ async function halamanVipConfig(slot, judul) {
     </div>`).join("") || '<div class="kosong">Belum ada ' + judul + "</div>";
 
   $("isi").innerHTML = `<h1>${judul}</h1>
-    <div class="baris"><button class="tbl" id="tambahItem">+ New ${judul}</button></div>
+    <div class="baris"><button class="tbl" id="tambahItem">+ New ${judul}</button>
+      <button class="tbl" id="unggahItem" style="background:#16a34a">Unggah file</button></div>
     <div class="catatan">Ubah harga coin dan masa aktif langsung di kartu, lalu tekan Simpan. Harga langsung dipakai aplikasi.</div>
     <div class="kisi">${kartu}</div>`;
 
@@ -601,6 +602,27 @@ async function halamanVipConfig(slot, judul) {
   // jadi tidak dijual di Store tetapi muncul di tas akun penerima.
   const petaItem = {};
   item.forEach((x) => { petaItem[x.id] = x; });
+  $("unggahItem").onclick = () => modal("Unggah file " + judul, `
+    <label>Berkas aset</label><input id="upFile" type="file" accept=".svga,.gif,.png,.jpg,.jpeg,.webp">
+    <label>Nama item</label><input id="upNama" placeholder="${judul} baru">
+    <div class="dua"><div><label>Harga coin</label><input id="upHarga" type="number" value="5000"></div>
+    <div><label>Hari</label><input id="upHari" type="number" value="30"></div></div>
+    <div class="catatan">Berkas SVGA dikirim apa adanya ke repo aset. Butuh Kunci GitHub di menu Sistem.</div>`,
+  async () => {
+    const berkas = $("upFile").files && $("upFile").files[0];
+    if (!berkas) throw new Error("Pilih berkas dulu");
+    const hasil = await unggahBerkasMentah(berkas, slot, null);
+    const id = "panel_" + slot + "_" + Date.now();
+    const data = {
+      id, slot, name: $("upNama").value.trim() || (hasil.nama.replace(/\.[^.]+$/, "")),
+      url: hasil.url, kind: hasil.kind,
+      price: Number($("upHarga").value || 0), days: Number($("upHari").value || 30),
+      order: Date.now(), store: true, meta: false, hasData: false, updatedAt: Date.now()
+    };
+    await setDoc(doc(db, "vipConfig", id), data, { merge: true });
+    try { await setBaru(rRefBaru(rtdbBaru, "vipCfg/" + id), data); } catch (e) { }
+  });
+
   document.querySelectorAll("[data-kirim]").forEach((b) => {
     b.onclick = () => {
       const asal = petaItem[b.dataset.kirim];
@@ -1261,6 +1283,22 @@ async function unggahBanner(berkas, lapor) {
   if (r.status === 402) throw new Error("Fungsi unggah Base44 kena batas kredit bulan ini. Isi Kunci GitHub di menu Sistem supaya unggah jalan tanpa fungsi itu.");
   if (!j || !j.ok) throw new Error((j && j.e) || ("HTTP " + r.status));
   return j.url;
+}
+
+/**
+ * Unggah berkas aset apa adanya (SVGA, GIF, PNG, JPG) ke repo aset lewat GitHub.
+ * Berkas SVGA tidak dipotong atau diubah, karena isinya protobuf terkompresi.
+ */
+async function unggahBerkasMentah(berkas, folder, lapor) {
+  if (!auth.currentUser) throw new Error("Sesi login tidak ada, muat ulang panel lalu masuk lagi");
+  if (!ghKunci()) throw new Error("Kunci GitHub belum diisi. Buka menu Sistem > Kunci GitHub dulu.");
+  if (!berkas) throw new Error("Pilih berkas dulu");
+  if (berkas.size > 15 * 1024 * 1024) throw new Error("Berkas lebih dari 15 MB, kecilkan dulu");
+  const nama = (berkas.name || "aset.bin").replace(/[^a-zA-Z0-9._-]/g, "_");
+  if (lapor) lapor("Mengunggah " + nama + "…");
+  const url = await unggahKeGitHub(berkas, folder, nama, lapor);
+  const svga = /\.svga$/i.test(nama);
+  return { url, kind: svga ? "svga" : "image", nama };
 }
 
 /** Unggah aset umum: folder, rasio (lebar/tinggi), lebar maksimum. */

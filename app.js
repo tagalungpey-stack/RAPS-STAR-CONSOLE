@@ -1730,11 +1730,52 @@ HAL.game = async () => {
       <td><button class="tbl kecil merah" data-hapus="${aman(d.id)}">Hapus</button></td></tr>`;
   }).join("") || '<tr><td colspan="5" class="kosong">Belum ada game</td></tr>';
 
+  // Saklar game WaveGames: aplikasi membaca RTDB cfg/waveWallet. Selama kosong,
+  // game WaveGames ditahan dan menampilkan "Game segera aktif".
+  let waveKini = "";
+  try {
+    const r = await rGetBaru(rRefBaru(rtdbBaru, "cfg/waveWallet"));
+    waveKini = (r.exists() && r.val()) ? String(r.val()) : "";
+  } catch (e) { }
+
   $("isi").innerHTML = `<h1>Game</h1>
     <div class="baris"><button class="tbl" id="tambahGame">+ New Game</button></div>
     <div class="kartu tbltabel"><table>
       <thead><tr><th>Nama</th><th>ID</th><th>Tautan</th><th>Status</th><th></th></tr></thead>
-      <tbody>${baris}</tbody></table></div>`;
+      <tbody>${baris}</tbody></table></div>
+
+    <h1 style="margin-top:22px">Game WaveGames</h1>
+    <div class="kartu">
+      <div style="margin-bottom:8px">
+        Status sekarang:
+        <span class="lencana ${waveKini ? "hijau" : "merah"}">${waveKini ? "aktif" : "tertahan"}</span>
+      </div>
+      <label>Alamat dompet game (userInfo / submitFlow)</label>
+      <input id="waveUrl" value="${aman(waveKini || "https://superagent-74f44334.base44.app/functions/waveWallet")}">
+      <div class="catatan">Alamat ini harus sama dengan Base URL yang dipakai WaveGames. Selama dompet belum melayani, biarkan tertahan agar pemain tidak melihat layar kosong.</div>
+      <div class="baris" style="margin-top:12px">
+        <button class="tbl" id="waveAktif" style="background:#16a34a">Aktifkan game</button>
+        <button class="tbl merah" id="waveMati">Tahan game</button>
+      </div>
+      <div class="pesan" id="wavePesan"></div>
+    </div>`;
+
+  $("waveAktif").onclick = async () => {
+    const url = $("waveUrl").value.trim();
+    if (!url) { tulis("wavePesan", "Alamat dompet wajib diisi.", ""); return; }
+    tulis("wavePesan", "Menyimpan…", "info");
+    try {
+      await setBaru(rRefBaru(rtdbBaru, "cfg/waveWallet"), url);
+      tulis("wavePesan", "Game WaveGames aktif. Pemain bisa membuka game sekarang.", "ok");
+    } catch (e) { tulis("wavePesan", "Gagal: " + galat(e), ""); }
+  };
+  $("waveMati").onclick = async () => {
+    tulis("wavePesan", "Menyimpan…", "info");
+    try {
+      await hapusBaru(rRefBaru(rtdbBaru, "cfg/waveWallet"));
+      tulis("wavePesan", "Game WaveGames ditahan. Pemain melihat keterangan Game segera aktif.", "ok");
+    } catch (e) { tulis("wavePesan", "Gagal: " + galat(e), ""); }
+  };
 
   $("tambahGame").onclick = () => modal("New Game", `
     <label>ID game</label><input id="gId" placeholder="ludo">

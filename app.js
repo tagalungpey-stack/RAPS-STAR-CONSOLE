@@ -570,11 +570,13 @@ async function halamanVipConfig(slot, judul) {
       <div class="info"><b>${aman(x.name || x.id)}</b>
         <span>${angka(x.price)} coin · ${angka(x.days)} hari</span>
         <span>${aman(x.id)}</span>
+        <span style="color:${x.seller === true ? "#ffd06a" : "#7c8bb3"}">${x.seller === true ? "\uD83D\uDD12 Khusus akun Coin Seller" : (x.seller === false ? "Terbuka untuk semua akun" : "Otomatis dari nama: " + (/seller/i.test(x.name || "") ? "khusus seller" : "umum"))}</span>
         <div class="baris" style="gap:6px;margin:8px 0;flex-wrap:wrap">
           <input type="number" data-harga="${aman(x.id)}" value="${Number(x.price) || 0}" style="width:104px" title="Harga coin">
           <input type="number" data-hari="${aman(x.id)}" value="${Number(x.days) || 30}" style="width:74px" title="Masa aktif (hari)">
           <button class="tbl kecil" data-simpan="${aman(x.id)}">Simpan</button>
           <button class="tbl kecil biru" data-kirim="${aman(x.id)}">Kirim</button>
+          <button class="tbl kecil ${x.seller === true ? "kuning" : "abu"}" data-seller="${aman(x.id)}" data-nilai="${x.seller === true ? "0" : "1"}">${x.seller === true ? "Buka untuk umum" : "Khusus seller"}</button>
           <button class="tbl kecil merah" data-hapus="${aman(x.id)}">Hapus</button>
         </div>
         <div class="pesan" id="sim-${aman(x.id)}"></div>
@@ -584,7 +586,7 @@ async function halamanVipConfig(slot, judul) {
   $("isi").innerHTML = `<h1>${judul}</h1>
     <div class="baris"><button class="tbl" id="tambahItem">+ New ${judul}</button>
       <button class="tbl" id="unggahItem" style="background:#16a34a">Unggah file</button></div>
-    <div class="catatan">Ubah harga coin dan masa aktif langsung di kartu, lalu tekan Simpan. Harga langsung dipakai aplikasi.</div>
+    <div class="catatan">Ubah harga coin dan masa aktif langsung di kartu, lalu tekan Simpan. Harga langsung dipakai aplikasi. Tombol <b>Khusus seller</b> mengunci item supaya hanya akun Coin Seller yang bisa membelinya.</div>
     <div class="kisi">${kartu}</div>`;
 
   $("tambahItem").onclick = () => modal("New " + judul, `
@@ -593,15 +595,19 @@ async function halamanVipConfig(slot, judul) {
     <label>Tautan gambar</label><input id="iUrl" placeholder="https://cdn.jsdelivr.net/gh/...">
     <div class="dua"><div><label>Harga coin</label><input id="iHarga" type="number" value="5000"></div>
     <div><label>Hari</label><input id="iHari" type="number" value="30"></div></div>
+    <label><input id="iSeller" type="checkbox"> Khusus akun Coin Seller (akun biasa tidak bisa membeli)</label>
     <div class="catatan">Gambar memakai tautan gratis (jsDelivr/GitHub), bukan Firebase Storage.</div>`,
     async () => {
       const id = $("iId").value.trim().replace(/[^a-zA-Z0-9_]/g, "");
       if (!id) throw new Error("ID item wajib diisi.");
-      await setDoc(doc(db, "vipConfig", id), {
+      const data = {
         id, slot, name: $("iNama").value.trim() || id, url: $("iUrl").value.trim(),
         kind: "image", price: Number($("iHarga").value || 0), days: Number($("iHari").value || 30),
-        order: Date.now(), store: true, meta: false, hasData: false, updatedAt: Date.now()
-      }, { merge: true });
+        order: Date.now(), store: true, meta: false, hasData: false, updatedAt: Date.now(),
+        seller: $("iSeller").checked === true
+      };
+      await setDoc(doc(db, "vipConfig", id), data, { merge: true });
+      try { await setBaru(rRefBaru(rtdbBaru, "vipCfg/" + id), data); } catch (e) { }
     });
 
   // Kirim item ke satu akun: dibuat salinan bertanda targetUid dengan store=false,
@@ -613,6 +619,7 @@ async function halamanVipConfig(slot, judul) {
     <label>Nama item</label><input id="upNama" placeholder="${judul} baru">
     <div class="dua"><div><label>Harga coin</label><input id="upHarga" type="number" value="5000"></div>
     <div><label>Hari</label><input id="upHari" type="number" value="30"></div></div>
+    <label><input id="upSeller" type="checkbox"> Khusus akun Coin Seller (akun biasa tidak bisa membeli)</label>
     <div class="catatan">Berkas SVGA dikirim apa adanya ke repo aset. Butuh Kunci GitHub di menu Sistem.</div>`,
   async () => {
     const berkas = $("upFile").files && $("upFile").files[0];
@@ -623,7 +630,8 @@ async function halamanVipConfig(slot, judul) {
       id, slot, name: $("upNama").value.trim() || (hasil.nama.replace(/\.[^.]+$/, "")),
       url: hasil.url, kind: hasil.kind,
       price: Number($("upHarga").value || 0), days: Number($("upHari").value || 30),
-      order: Date.now(), store: true, meta: false, hasData: false, updatedAt: Date.now()
+      order: Date.now(), store: true, meta: false, hasData: false, updatedAt: Date.now(),
+      seller: $("upSeller").checked === true
     };
     await setDoc(doc(db, "vipConfig", id), data, { merge: true });
     try { await setBaru(rRefBaru(rtdbBaru, "vipCfg/" + id), data); } catch (e) { }
@@ -646,7 +654,8 @@ async function halamanVipConfig(slot, judul) {
           url: asal.url || "", kind: asal.kind || "svga",
           price: 0, days: hari, order: Date.now(),
           store: false, meta: false, hasData: false,
-          targetUid: uid, updatedAt: Date.now()
+          targetUid: uid, updatedAt: Date.now(),
+          seller: asal.seller === true
         };
         await setDoc(doc(db, "vipConfig", idBaru), data, { merge: true });
         try { await setBaru(rRefBaru(rtdbBaru, "vipCfg/" + idBaru), data); } catch (e) { }
@@ -673,6 +682,26 @@ async function halamanVipConfig(slot, judul) {
         setTimeout(() => { if (info) info.textContent = ""; }, 2500);
       } catch (e) {
         if (info) { info.className = "pesan"; info.textContent = "Gagal: " + galat(e); }
+      }
+    };
+  });
+
+  document.querySelectorAll("[data-seller]").forEach((b) => {
+    b.onclick = async () => {
+      const id = b.dataset.seller;
+      const nilai = b.dataset.nilai === "1";
+      b.disabled = true;
+      try {
+        await updateDoc(doc(db, "vipConfig", id), { seller: nilai, updatedAt: Date.now() });
+        // Cermin ke Realtime Database supaya aplikasi langsung memakai penandanya.
+        try {
+          const d = await getDoc(doc(db, "vipConfig", id));
+          if (d.exists()) await setBaru(rRefBaru(rtdbBaru, "vipCfg/" + id), d.data());
+        } catch (e) { }
+        bukaHalaman(halAktif);
+      } catch (e) {
+        b.disabled = false;
+        alert("Gagal: " + galat(e));
       }
     };
   });

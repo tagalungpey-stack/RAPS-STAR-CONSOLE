@@ -38,6 +38,12 @@ const angka = (n) => Number(n || 0).toLocaleString("id-ID");
 const tulis = (id, teks, jenis = "") => { const e = $(id); if (e) { e.className = "pesan " + jenis; e.textContent = teks; } };
 const galat = (e) => {
   const k = e?.code || "";
+  const m = String(e?.message || "");
+  // Realtime Database memakai kode huruf besar (PERMISSION_DENIED), bukan
+  // permission-denied seperti Firestore, jadi diperiksa terpisah.
+  if (k === "PERMISSION_DENIED" || m.includes("PERMISSION_DENIED")) {
+    return "Ditolak aturan database. Akun panel ini belum punya izin tulis di jalur itu: masuk dengan fedli840@gmail.com atau daftarkan akun ini di stafPanel.";
+  }
   if (k.includes("permission-denied")) return "Ditolak aturan Firestore. Pastikan aturan terbaru sudah dipublikasikan.";
   if (k.includes("invalid-credential") || k.includes("wrong-password") || k.includes("user-not-found")) return "Email atau sandi salah.";
   if (k.includes("popup-closed")) return "Jendela Google tertutup. Coba lagi.";

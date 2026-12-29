@@ -1730,13 +1730,15 @@ HAL.game = async () => {
       <td><button class="tbl kecil merah" data-hapus="${aman(d.id)}">Hapus</button></td></tr>`;
   }).join("") || '<tr><td colspan="5" class="kosong">Belum ada game</td></tr>';
 
-  // Saklar game WaveGames: aplikasi membaca RTDB cfg/waveWallet. Selama kosong,
-  // game WaveGames ditahan dan menampilkan "Game segera aktif".
+  // Saklar game WaveGames: aplikasi membaca RTDB cfg/waveWallet. Dompet game
+  // (userInfo dan submitFlow) dijawab langsung di dalam aplikasi memakai coin
+  // akun pemain, jadi game aktif secara bawaan. Nilai "off" menahannya.
   let waveKini = "";
   try {
     const r = await rGetBaru(rRefBaru(rtdbBaru, "cfg/waveWallet"));
-    waveKini = (r.exists() && r.val()) ? String(r.val()) : "";
+    waveKini = (r.exists() && r.val()) ? String(r.val()).trim().toLowerCase() : "";
   } catch (e) { }
+  const waveTahan = ["off", "0", "tahan", "stop", "tutup"].includes(waveKini);
 
   $("isi").innerHTML = `<h1>Game</h1>
     <div class="baris"><button class="tbl" id="tambahGame">+ New Game</button></div>
@@ -1748,11 +1750,9 @@ HAL.game = async () => {
     <div class="kartu">
       <div style="margin-bottom:8px">
         Status sekarang:
-        <span class="lencana ${waveKini ? "hijau" : "merah"}">${waveKini ? "aktif" : "tertahan"}</span>
+        <span class="lencana ${waveTahan ? "merah" : "hijau"}">${waveTahan ? "tertahan" : "aktif"}</span>
       </div>
-      <label>Alamat dompet game (userInfo / submitFlow)</label>
-      <input id="waveUrl" value="${aman(waveKini || "https://superagent-74f44334.base44.app/functions/waveWallet")}">
-      <div class="catatan">Alamat ini harus sama dengan Base URL yang dipakai WaveGames. Selama dompet belum melayani, biarkan tertahan agar pemain tidak melihat layar kosong.</div>
+      <div class="catatan">Dompet game dijawab langsung oleh aplikasi memakai coin akun pemain (wallets/uid), jadi taruhan memotong coin dan kemenangan menambah coin yang sama tanpa server. Game aktif secara bawaan; tombol Tahan mematikan game sementara.</div>
       <div class="baris" style="margin-top:12px">
         <button class="tbl" id="waveAktif" style="background:#16a34a">Aktifkan game</button>
         <button class="tbl merah" id="waveMati">Tahan game</button>
@@ -1761,18 +1761,16 @@ HAL.game = async () => {
     </div>`;
 
   $("waveAktif").onclick = async () => {
-    const url = $("waveUrl").value.trim();
-    if (!url) { tulis("wavePesan", "Alamat dompet wajib diisi.", ""); return; }
     tulis("wavePesan", "Menyimpan…", "info");
     try {
-      await setBaru(rRefBaru(rtdbBaru, "cfg/waveWallet"), url);
+      await setBaru(rRefBaru(rtdbBaru, "cfg/waveWallet"), "on");
       tulis("wavePesan", "Game WaveGames aktif. Pemain bisa membuka game sekarang.", "ok");
     } catch (e) { tulis("wavePesan", "Gagal: " + galat(e), ""); }
   };
   $("waveMati").onclick = async () => {
     tulis("wavePesan", "Menyimpan…", "info");
     try {
-      await hapusBaru(rRefBaru(rtdbBaru, "cfg/waveWallet"));
+      await setBaru(rRefBaru(rtdbBaru, "cfg/waveWallet"), "off");
       tulis("wavePesan", "Game WaveGames ditahan. Pemain melihat keterangan Game segera aktif.", "ok");
     } catch (e) { tulis("wavePesan", "Gagal: " + galat(e), ""); }
   };

@@ -1733,11 +1733,19 @@ HAL.game = async () => {
   // Saklar game WaveGames: aplikasi membaca RTDB cfg/waveWallet. Dompet game
   // (userInfo dan submitFlow) dijawab langsung di dalam aplikasi memakai coin
   // akun pemain, jadi game aktif secara bawaan. Nilai "off" menahannya.
+  // Node cfg/* tidak punya aturan di RTDB (ditolak: PERMISSION_DENIED), jadi
+  // saklar disimpan di pub/_waveCfg, jalur yang sama pola izinnya dengan
+  // pub/_betCfg dan pub/_cashbackCfg. Jalur lama tetap dibaca sebagai cadangan.
   let waveKini = "";
-  try {
-    const r = await rGetBaru(rRefBaru(rtdbBaru, "cfg/waveWallet"));
-    waveKini = (r.exists() && r.val()) ? String(r.val()).trim().toLowerCase() : "";
-  } catch (e) { }
+  for (const jalur of ["pub/_waveCfg", "cfg/waveWallet"]) {
+    try {
+      const r = await rGetBaru(rRefBaru(rtdbBaru, jalur));
+      if (r.exists() && r.val() !== null) {
+        waveKini = String(r.val()).trim().toLowerCase();
+        break;
+      }
+    } catch (e) { }
+  }
   const waveTahan = ["off", "0", "tahan", "stop", "tutup"].includes(waveKini);
 
   $("isi").innerHTML = `<h1>Game</h1>
@@ -1763,14 +1771,16 @@ HAL.game = async () => {
   $("waveAktif").onclick = async () => {
     tulis("wavePesan", "Menyimpan…", "info");
     try {
-      await setBaru(rRefBaru(rtdbBaru, "cfg/waveWallet"), "on");
+      await setBaru(rRefBaru(rtdbBaru, "pub/_waveCfg"), "on");
+      try { await setBaru(rRefBaru(rtdbBaru, "cfg/waveWallet"), "on"); } catch (e) { }
       tulis("wavePesan", "Game WaveGames aktif. Pemain bisa membuka game sekarang.", "ok");
     } catch (e) { tulis("wavePesan", "Gagal: " + galat(e), ""); }
   };
   $("waveMati").onclick = async () => {
     tulis("wavePesan", "Menyimpan…", "info");
     try {
-      await setBaru(rRefBaru(rtdbBaru, "cfg/waveWallet"), "off");
+      await setBaru(rRefBaru(rtdbBaru, "pub/_waveCfg"), "off");
+      try { await setBaru(rRefBaru(rtdbBaru, "cfg/waveWallet"), "off"); } catch (e) { }
       tulis("wavePesan", "Game WaveGames ditahan. Pemain melihat keterangan Game segera aktif.", "ok");
     } catch (e) { tulis("wavePesan", "Gagal: " + galat(e), ""); }
   };

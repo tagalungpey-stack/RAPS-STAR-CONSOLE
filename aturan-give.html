@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aturan Give - RAPS STAR</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; background:#0b1020; color:#e7ecff; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  .wrap { max-width:720px; margin:0 auto; padding:22px 18px 60px; }
+  h1 { font-size:20px; margin:0 0 6px; }
+  p { line-height:1.5; font-size:15px; color:#aab4d4; }
+  .btn { display:block; width:100%; box-sizing:border-box; text-align:center; text-decoration:none;
+    background:#2f6bff; color:#fff; border:0; border-radius:14px; padding:16px; font-size:17px; font-weight:600;
+    margin:14px 0; cursor:pointer; }
+  .btn.ghost { background:#182238; color:#cfd8ff; border:1px solid #2a3a5e; }
+  .ok { color:#5ee08a; font-size:14px; min-height:20px; text-align:center; }
+  pre { background:#121a2e; border:1px solid #24314f; border-radius:12px; padding:14px; overflow:auto;
+    font-size:12.5px; line-height:1.45; color:#d6e0ff; white-space:pre; }
+  ol { color:#aab4d4; font-size:15px; line-height:1.6; padding-left:20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Aturan Give untuk Firestore</h1>
+  <p>Tambahan izin supaya fitur Give bisa memindahkan coin ke akun lain.</p>
+  <ol>
+    <li>Tekan tombol <b>Salin aturan</b> di bawah.</li>
+    <li>Tekan <b>Buka aturan Firestore</b>, lalu geser ke paling bawah.</li>
+    <li>Tempel tepat sebelum dua kurung kurawal penutup terakhir, lalu tekan <b>Publish</b>.</li>
+  </ol>
+  <button class="btn" id="salin">Salin aturan</button>
+  <div class="ok" id="ok"></div>
+  <a class="btn ghost" href="https://console.firebase.google.com/project/raps-star/firestore/rules" target="_blank" rel="noopener">Buka aturan Firestore</a>
+  <pre id="tampil"></pre>
+</div>
+<script type="text/plain" id="sumber">    // ---- Give: pindah coin antar akun (tambahan) ----
+    match /wallets/{uid} {
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coins','exp','diperbarui'])
+        && request.resource.data.coins is number
+        && request.resource.data.coins >= resource.data.coins;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['coins','diperbarui'])
+        && request.resource.data.coins is number;
+    }
+
+    match /giveLog/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.dari == request.auth.uid
+        && request.resource.data.coins is number
+        && request.resource.data.coins > 0;
+    }
+</script>
+<script>
+  var teks = document.getElementById('sumber').textContent.replace(/^\n/, '');
+  document.getElementById('tampil').textContent = teks;
+  function berhasil() {
+    document.getElementById('ok').textContent = 'Aturan tersalin. Sekarang tempel di halaman aturan Firestore.';
+  }
+  function cadangan() {
+    var t = document.createElement('textarea');
+    t.value = teks; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.focus(); t.select();
+    try { document.execCommand('copy'); berhasil(); } catch (e) {
+      document.getElementById('ok').textContent = 'Salin manual dari kotak di bawah.';
+    }
+    document.body.removeChild(t);
+  }
+  document.getElementById('salin').addEventListener('click', function () {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(teks).then(berhasil, cadangan);
+    } else { cadangan(); }
+  });
+</script>
+</body>
+</html>
